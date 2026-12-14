@@ -166,7 +166,7 @@ already present, so delete (or move) a results file to rerun it from scratch.
 
 ## Licence and credits
 
-Code, results and papers: MIT, see [`LICENSE`](LICENSE). Third-party data, software and fonts are listed in
+Code and results: MIT, see [`LICENSE`](LICENSE). Papers (`paper/` and `paper2/`: sources, figures, PDFs): [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). Third-party data, software and fonts are listed in
 [`CREDITS.md`](CREDITS.md); no third-party data is included in this repository.
 
 Author: Konosuke Yamasaki (konosukemsaki@gmail.com), School of Game Development and Extended Reality, Asia Pacific

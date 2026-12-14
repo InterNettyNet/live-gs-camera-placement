@@ -144,6 +144,6 @@ python validate_planner.py; python final_check_planner.py; python eval_planner_v
 
 ## ライセンスとクレジット
 
-コード，結果，論文：MIT（[`LICENSE`](LICENSE) を参照）．第三者のデータ，ソフトウェア，フォントは [`CREDITS.md`](CREDITS.md) に記載しています．このリポジトリには第三者のデータは含まれていません．
+コードと結果：MIT（[`LICENSE`](LICENSE) を参照）．論文（`paper/` と `paper2/` のソース，図，PDF）：[CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)．第三者のデータ，ソフトウェア，フォントは [`CREDITS.md`](CREDITS.md) に記載しています．このリポジトリには第三者のデータは含まれていません．
 
 著者：山崎 幸之助（Konosuke Yamasaki，konosukemsaki@gmail.com），School of Game Development and Extended Reality, Asia Pacific University of Technology & Innovation, Kuala Lumpur, Malaysia．
