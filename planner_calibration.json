@@ -1,0 +1,28 @@
+{
+ "mean": [
+  -6.502134603645304,
+  28.00061882352254,
+  10.493688801606346,
+  -3.6077880893626366
+ ],
+ "p10": [
+  -25.52703193690857,
+  33.991526356914356,
+  14.587524556504363,
+  -5.963727784765879
+ ],
+ "n_layouts": 60,
+ "checks": {
+  "spearman_q_mean": 0.92,
+  "spearman_cvar_p10": 0.788,
+  "in_sample_mae_mean_noarc": 1.06,
+  "in_sample_mae_mean_arc": 0.9,
+  "loso_mae_mean_full->stage": 1.76,
+  "loso_mae_mean_stage->full": 1.93,
+  "in_sample_mae_p10_noarc": 1.91,
+  "in_sample_mae_p10_arc": 1.65,
+  "loso_mae_p10_full->stage": 2.84,
+  "loso_mae_p10_stage->full": 3.37
+ },
+ "note": "per-state 3DGS (gsplat, 5k iters, 320 px, random init), synthetic textured people; recalibrate for other setups"
+}

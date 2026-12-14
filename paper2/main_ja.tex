@@ -1,0 +1,165 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{graphicx,amsmath,booktabs,xcolor,tikz,microtype}
+\usepackage{newtxmath}
+\usepackage[hidelinks]{hyperref}
+\usepackage{xeCJK}
+\setmainfont{texgyretermes}[Extension=.otf, UprightFont=*-regular, BoldFont=*-bold, ItalicFont=*-italic, BoldItalicFont=*-bolditalic]
+\setCJKmainfont{Yu Mincho}[BoldFont=Yu Gothic Bold]
+\setCJKsansfont{Yu Gothic}
+\xeCJKsetup{CJKspace=false}
+\usetikzlibrary{positioning,arrows.meta}
+\renewcommand{\figurename}{図}
+\renewcommand{\tablename}{表}
+\renewcommand{\abstractname}{概要}
+\renewcommand{\refname}{参考文献}
+\renewcommand{\IEEEkeywordsname}{キーワード}
+\urlstyle{same}
+\input{gen/numbers.tex}
+\newcommand{\N}[1]{\ifcsname pn@#1\endcsname\csname pn@#1\endcsname\else\errmessage{Undefined number: #1}\fi}
+
+\begin{document}
+\raggedbottom
+\title{カメラ配置の最適化はいつ役に立つか：\\動く人物の少数カメラ Gaussian Splatting\\のための学習不要の品質指標}
+\author{\IEEEauthorblockN{山崎\ 幸之助}
+\IEEEauthorblockA{School of Game Development and Extended Reality, Asia Pacific University of Technology \& Innovation\\ Kuala Lumpur, Malaysia \quad konosukemsaki@gmail.com}}
+\maketitle
+
+\begin{abstract}
+動く人物を Gaussian Splatting で自由視点ライブ配信するためには，再構成を行う前に，カメラを何台どこに設置するかを決める必要がある．本研究では，学習を必要としない幾何学的な指標によってこの決定ができるかを検討する．指標 $Q$ は，見えている表面点と視聴者の組ごとに，その点を捉えている選択カメラのうち視聴方向に最も近いものとの角度を測る．また，その点が2台以上のカメラで見えていることを条件とする．$Q_\mathrm{res}$ は，これに解像度の係数を加えたものである．配置は，動きの状態と視聴者のうち下位20\%の平均を目的関数とし，焼きなまし法によって最適化する．この指標を，シーンの情報を用いない配置ルールと，学習済みの3DGS再構成\N{runsTotal}回によって比較した．評価には，最適化に用いていない状態と視聴者のみを使用した．同じ台数の配置の優劣について，$Q$ は\N{accQ}の組で正しく判定し，均等配置のルールでは\N{accRule}であった．ただし，角度の項のみでも\N{accAng}に達する．距離の異なる3つのリングを含む候補では，$Q_\mathrm{res}$ が\N{pickQres}の場合で最良の距離を選んだのに対し，$Q$ は常に最も遠いリングを選んだ．実際の360°ドーム（CMU Panoptic）では，$Q$ で最適化した配置は胸の高さのリングを\N{PvsRing}~dB上回った．しかし，結果を見た後に選んだ最良のルールとの差は\N{PvsBest}~dBにとどまった．規則的なリング状の候補では，最適化は均等配置を上回らなかった．以上より，この指標は配置の順位付けとカメラ構成の形状の選択に有用であり，最適化が効果を持つのは主に候補の位置が不規則な場合であるといえる．なお，実データは1人分のみであり，多くの実行では学習の乱数シードが1つである．コード:\url{https://github.com/InterNettyNet/live-gs-camera-placement}
+\end{abstract}
+
+\begin{IEEEkeywords}
+カメラ配置，自由視点映像，Gaussian Splatting，多視点撮影，視点計画
+\end{IEEEkeywords}
+
+\section{はじめに}
+3D Gaussian Splatting（3DGS）\cite{kerbl}とその動的シーンへの拡張\cite{wu4dgs,luiten,3dgstream}，および少数のカメラから人物を学習なしで再構成する手法\cite{gps,telealoha,tele360}の登場により，スポーツ，舞台，遠隔会議などの自由視点配信が現実的になりつつある．このようなシステムで最初に決めるべきことは，カメラの構成である．機材費，設置の手間，上り帯域，再構成時間はいずれも台数にほぼ比例して増加する．そのため運用者は，どの席からも十分な画質が得られる範囲で，できるだけ少ない台数を求める．しかし実際には，配置は経験に基づいて決められることが多く，その多くは等間隔のリングである．
+
+本研究では，学習不要の指標がこうしたルールより良い配置を導けるのはどのような場合かを明らかにする．本研究の以前の版では，最適化した配置を主に全周リングと比較し，乱数シードの繰り返しを独立な組として数えていた．本稿では，シーンの情報を用いない明示的なルールと同じ学習条件で比較し，最適化が有効な場合とそうでない場合を報告する．本研究の貢献は次の3点である．
+\begin{enumerate}
+\item 動きの状態と視聴者にわたる分位点を制約とした最少台数配置の定式化，学習不要の指標 $Q$ と解像度を考慮した $Q_\mathrm{res}$ の提案，および最適化用と評価用のデータを分離し，同じ再構成条件でルールと比較する評価手順．
+\item 順位付けに関する結果：同じ台数の配置について，$Q$ は\N{accQ}の組で優劣を正しく判定し（ルールは\N{accRule}），条件をまたいだ最少台数の予測でも台数のみを用いる場合より精度が高い．
+\item 最適化に関する結果：規則的なリングでは均等配置を上回らない．$Q_\mathrm{res}$ は適切なリングの距離を選ぶ．不規則な実ドームでは固定のルールを\N{PvsRing}〜\N{PvsSpread}~dB上回るが，結果を見た後に選んだ最良のルールとの差は\N{PvsBest}~dBにとどまる．
+\end{enumerate}
+
+\section{関連研究}
+\textbf{視点合成のためのカメラ配置．}Shidanshidiら\cite{shidanshidi}は，サンプリング密度から光線空間型自由視点映像に必要な最少台数を導いた．Tangら\cite{tang}は3Dシーンを用いずに6DoF映像のカメラを配置した．Space between Views\cite{sbv}は静止シーンの新規視点合成のための配置を扱い，Caoら\cite{cao}はニューラル観測場を用いて配置を最適化した．サンプリング理論\cite{chai,llff}は画像ベース描画に必要なサンプリング密度を与えるが，最適化型の再構成に対してはこのような指針が存在しない\cite{ramamoorthi}．
+\textbf{センサ計画と動的な撮影．}Mittalら\cite{mittal}は，ランダムな遮蔽のもとでのセンサ配置を計画した．モーションキャプチャ\cite{rahimian}，深度カメラ\cite{chabra}，4D多視点ステレオ\cite{osinski}の配置は，被覆率や解像度の基準に基づいて設計されている．しかし，これらの研究は視聴範囲全体での描画画質を評価していない．
+\textbf{視点選択．}FisherRF\cite{fisherrf}，COVER\cite{cover}，動的3DGSのための次視点選択\cite{nbv}は，既存の候補から視点を逐次的に選ぶ手法であり，動きの分布に対して最少のカメラ構成を求めるものではない．
+\textbf{少数カメラによる人物撮影．}GPS-Gaussian\cite{gps}，Tele-Aloha\cite{telealoha}，Tele360\cite{tele360}は，カメラ構成を固定したうえで再構成手法を設計している．これに対し本研究は，カメラ構成そのものを対象とする．
+
+\section{手法}
+\begin{table*}[t]
+\centering
+\caption{最適化した配置とルールの比較：評価用状態ごとに対応をとった PSNR の差（平均 $\pm$ 標準誤差）と，上回った（状態，台数）の数．舞台は $N=4$〜12，広い候補は $N=4$〜8，Panoptic は $N=4$〜12 をまとめた．}
+\label{tab:diff}
+\input{gen/tab_diff_ja.tex}
+\end{table*}
+
+\subsection{問題設定}
+被写体の状態 $\theta$（位置，向き，姿勢，人数）は分布 $p(\theta)$ に従い，視聴者は視聴範囲 $R$ 内の任意の位置に立つことができるとする．候補カメラ $\mathcal{C}$ から $S\subseteq\mathcal{C}$ を次のように選ぶ．
+\begin{equation}
+\min_{S\subseteq\mathcal{C}} |S| \quad \text{s.t.}\quad F^{-1}_{\theta\sim p,\,v\sim U(R)}(q) \ge \varepsilon
+\end{equation}
+ここで $F^{-1}(q)$ は，$S$ から再構成して描画した画像の PSNR について，状態と視聴者にわたる $q$ 分位点である．これを評価するには配置の候補ごとに再構成を学習する必要があるため，本研究では学習不要の指標で置き換える．
+
+\subsection{学習不要の指標}
+被写体の表面から，面積に比例して点 $x$ をサンプリングする．$x$ が見える視聴者 $v$ に対して，
+\begin{equation}
+\alpha(x,v;S)=\min_{c\in S,\ c\rhd x}\angle(v-x,\ c-x)
+\end{equation}
+と定義する．ここで $c\rhd x$ は，カメラ $c$ の画面内で $x$ が遮蔽されずに見えることを表す．視聴方向に近い入力ほど視点に依存する誤差が小さくなり\cite{chai}，また形状は2台以上のカメラで見えてはじめて拘束される．そこで，点ごとのスコアを
+\begin{equation}
+g(x,v;S)=\exp\!\left(-\frac{\alpha^2}{2\sigma^2}\right)\cdot\mathbf{1}[n_S(x)\ge 2]
+\end{equation}
+とする．$n_S(x)$ は $x$ が見える選択カメラの数であり，$\sigma=20^\circ$ とする．$Q(S;\theta,v)$ は，$v$ から見える点にわたる $g$ の平均である．$Q_\mathrm{res}$ では，最良のカメラを選ぶ前に，各カメラの角度の項に $\min(1,\|v-x\|/\|c-x\|)$ を掛ける．これにより，視聴者よりも点から遠いカメラの寄与が小さくなる．
+
+\subsection{探索}
+制約が低い分位点にかかるため，目的関数には，サンプリングした状態と視聴者にわたる $Q$ の下位20\%の平均（CVaR$_{0.2}$\cite{cvar}）を用いる．焼きなまし法\cite{sa}は2000回の操作を行い，温度は $10^{-2}$ から $10^{-4}$ まで指数的に下げる．1回の操作では，1台のカメラを隣接するスロット（方位を1〜2段，または別のリングの段）に移動させる．候補が不規則な場合は，代わりに未使用の任意の候補と入れ替える．全体の流れを図\ref{fig:overview}に示す．
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[font=\scriptsize, node distance=3mm and 3mm,
+  box/.style={draw, rounded corners=2pt, align=center, minimum height=9mm, text width=25.5mm, inner sep=2pt},
+  ev/.style={box, fill=black!6}, arr/.style={-{Stealth[length=2mm]}, thick}]
+\node[box] (in) {候補 $\mathcal{C}$，\\ 動きのサンプル $\theta_k$，\\ 視聴者のサンプル $v_j$};
+\node[box, right=of in] (geo) {表面点 $x$ と\\ 可視性 $c\rhd x$\\ （光線追跡／骨格）};
+\node[box, right=of geo] (g) {点のスコア $g$：\\ 角度 $\alpha$，2台以上，\\ （解像度の係数）};
+\node[box, below=6mm of g] (q) {$(\theta_k,v_j)$ ごとの $Q$，\\ 目的関数 CVaR$_{0.2}$};
+\node[box, left=of q] (sa) {$S$ の焼きなまし\\ 探索（$|S|=N$）};
+\node[box, left=of sa] (s) {配置 $S$};
+\node[ev, below=6mm of sa, text width=70mm] (eval) {評価用の状態と視聴者：状態ごとに3DGSを学習し，被写体の PSNR を測る．\\ 同じ学習条件でシーン情報を使わないルールと比べる};
+\draw[arr] (in) -- (geo); \draw[arr] (geo) -- (g); \draw[arr] (g) -- (q);
+\draw[arr] (q) -- (sa); \draw[arr] (sa) -- (s); \draw[arr] (s.south) -- (s.south |- eval.north);
+\end{tikzpicture}
+\caption{全体の流れ．指標は幾何情報のみから計算し，画質は探索に一度も用いていない状態と視聴者のみで測定する．}
+\label{fig:overview}
+\end{figure}
+
+\section{実験設定}
+\begin{table*}[t]
+\centering
+\caption{広い候補（2.5／4／6~m の144台）における被写体 PSNR [dB]．評価用7状態 $\times$ 30視点の平均／下位10\%．}
+\label{tab:wide}
+\input{gen/tab_wide_ja.tex}
+\end{table*}
+
+\textbf{合成シーン．}Blender（Cycles）を用いて，円柱と球から成る関節付きの人型（チェッカー，ノイズ，波の手続き的テクスチャ）が半径1.3~mの範囲内を動く様子を描画した．2人目は確率0.7で現れる．可視性は光線追跡によって判定する．\emph{固定の候補}は48台であり，半径4~mのリング上の24方位 $\times$ 高さ1.0／2.2~m，画角55°，解像度320$\times$320~pxである．視聴者は円環（半径3〜4.5~m，高さ0.8〜2.4~m）内のランダムな30か所とし，全周（360°）または前方の半分（舞台，180°）に配置する．\emph{広い候補}は144台であり，同じリングを半径2.5，4，6~mに配置したものである．動きは2通りとした．2人が一様に動く場合と，最大3人が片側0.7~mの位置を中心に偏って動く場合である．探索には，評価用の30か所とは別の48か所の視聴者サンプルを用いる．
+
+\textbf{360°の実データ．}CMU Panoptic の公開シーケンス \texttt{171204\_pose1\_sample}\cite{panoptic,panopticpami}を用いた．31台の HD カメラは，ドームの中心から1.8〜2.8~m，高さ0.7〜3.4~mの位置にある．方向の最遠点サンプリングで選んだ7台を評価用の視聴者とし，残りの24台を候補とする．101フレームから等間隔に8状態を取り出し，4状態を探索に，4状態を評価に用いる．画像は歪みを補正して480$\times$270~pxとし，公開されている3D骨格から投影したマスクで人物を切り抜いた．$Q$ の表面点も同じ骨格から作成するため，全カメラを用いた再構成の情報は指標に含まれない．探索には48か所の仮想的な視聴者を用いる．
+
+\textbf{再構成と評価指標．}各状態は3DGS（PyTorch\cite{pytorch}上の gsplat\cite{gsplat}，損失は $0.8\,L_1+0.2$ SSIM\cite{ssim}）で独立に再構成する．合成データでは反復回数を5000回とし，撮影範囲内の3万点のランダムな点を初期点とする．Panoptic では反復回数を7000回とし，選択したカメラの組のみから三角測量した骨格付近の点と，人物周辺の2万点のランダムな点を初期点とする．1つの比較の中では，すべての配置に同じ設定を用いる．評価指標は，膨張させた被写体マスク内の PSNR である．（状態，視聴者）にわたる平均と下位10\%の値を示す．差は評価用状態ごとに対応をとり，状態間の平均 $\pm$ 標準誤差で示す．乱数シードによるばらつきは，標準偏差で\N{seedSD}~dB（固定の候補，3シード）である．
+
+\textbf{ルール．}ルールはシーンの情報を用いない．4~mの候補および広い候補の各半径では，高さを交互に変えた等間隔リングとする．舞台では，前方の半分に等間隔に並べたリングとする．Panoptic では，胸の高さのリング（等間隔の各方位に最も近い候補を選び，高さ1.5~m付近を優先する）を2通りの回転で用い，さらに視線方向の最遠点による分散配置を用いる．これらに加えて，ランダムな配置も比較に含めた．
+
+\section{結果}
+\begin{table}[t]
+\centering
+\caption{学習不要の指標と被写体 PSNR の対応（固定の候補，\N{units}単位）．95\%信頼区間は状態に対するブートストラップによる．}
+\label{tab:rank}
+\setlength{\tabcolsep}{3pt}
+\input{gen/tab_rank_ja.tex}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{舞台（180°）条件における被写体 PSNR [dB]．評価用7状態 $\times$ 30視点の平均／下位10\%．}
+\label{tab:stage}
+\setlength{\tabcolsep}{3.4pt}
+\input{gen/tab_stage_ja.tex}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{CMU Panoptic における被写体 PSNR [dB]．評価用4状態 $\times$ 7視点の平均／下位10\%．}
+\label{tab:pano}
+\setlength{\tabcolsep}{2.7pt}
+\input{gen/tab_pano_ja.tex}
+\end{table}
+
+\subsection{配置の順位付けと台数の予測}
+表\ref{tab:rank}は，固定の候補での\N{runsOld}回の実行を，シードについて平均した\N{units}の（状態，配置）単位として再解析した結果である．配置設計ツールの検証用の実行は除外した．PSNR の差が0.2~dB以上ある同じ台数の組\N{pairs}組のうち，$Q$ は\N{accQ}を正しく順位付けし，均等配置のルールは\N{accRule}，被覆率は\N{accCov}であった．角度の項のみでも\N{accAng}，2台条件を除くと\N{accQnm}であり，主に効いているのは角度の部分である．以前の集計で得た\N{oldAcc}（\N{oldPairs}組）は，同じ配置の異なるシードどうしの組を含んでいた．広い候補では，$Q_\mathrm{res}$ のほうが $Q$ より正しく順位付けし（一様／偏りの順に\N{accWQresU}／\N{accWQresB}対\N{accWQU}／\N{accWQB}），Panoptic では $Q$ が\N{accPano}（\N{pairsPano}組）であった．最少台数については，360°の実験で校正した2次の PSNR($Q$) の対応を用いて，舞台の実験における目標22〜27~dBに対する最少台数を予測した．その結果，\N{minNQa}の場合で一致し，台数のみの曲線では\N{minNNa}であった．逆方向の予測では\N{minNQb}対\N{minNNb}であった．
+
+\subsection{規則的なリング状の候補}
+表\ref{tab:diff}に，最適化とルールの比較をすべてまとめる．全周の視聴者に対して15か所の視聴者サンプルで最適化すると過学習が生じ，$N{=}8$ でリングより\N{expTwoSA}~dBとなった．密な視聴者サンプル（48の候補位置）を用いると，探索はリングそのものに収束した（\N{expTwoSAD}~dB）．舞台（表\ref{tab:stage}）では，最適化した配置は全台またはほぼ全台を客席側に移した．しかし，手で決めた前方リングもすでにそのような配置になっている．差は $N{=}4$ で\N{stage4}，8で\N{stage8}，12で\N{stage12}~dBであった．したがって，規則的なリングでは，$Q$ の最適化は客席側の弧への均等配置をほとんど改善しない．
+
+\subsection{最適化の余地がある候補}
+広い候補（表\ref{tab:wide}）では，距離の影響が最も大きい．4~mのリングは2.5~mのリングを\N{nearGapLo}〜\N{nearGapHi}~dB上回り，6~mのリングもこれに及ばない．元の $Q$ は解像度を考慮しないため，ルールの中から\N{pickQfar}の場合で6~mのリングを選び，最適化した配置は4~mのリングより\N{QvsFourU}~dB（一様）および\N{QvsFourB}~dB（偏り）となった．一方，$Q_\mathrm{res}$ は\N{pickQres}の場合で4~mのリングを選んだ．$Q_\mathrm{res}$ で最適化した配置は，6~mのリング（\N{QresvsSixU}，\N{QresvsSixB}~dB）と2.5~mのリング（\N{QresvsNearU}，\N{QresvsNearB}~dB）を上回り，偏った動きでは4~mのリングと同等であった（\N{QresvsFourB}~dB）．一様な動きでは依然として劣った（\N{QresvsFourU}~dB）．これは，$N{=}8$ で探索が2.5~mのカメラを混ぜたためである．
+
+\subsection{実際の360°ドーム}
+Panoptic（表\ref{tab:pano}）では候補の位置が不規則であり，ルールの結果は回転の取り方に左右される．2通りの回転の差は最大で\N{rotMax}~dB（$N{=}\N{rotMaxN}$）であった．$Q$ で最適化した配置は，胸の高さのリングを\N{PvsRing}~dB（\N{PvsRingW}），回転させたリングを\N{PvsRingb}~dB（\N{PvsRingbW}），視線方向の分散配置を\N{PvsSpread}~dB（\N{PvsSpreadW}）上回った．一方，3つのルールのうち，結果を\emph{見た後に}選んだ最良のものとの差は\N{PvsBest}~dB（\N{PvsBestW}）であった．$Q$ をルールの選択のみに用いた場合，最良のルールを選べたのは\N{pickPano}の台数であった．
+
+\subsection{効果が得られなかった点}
+(i) 少数の視聴者サンプルで最適化すると過学習が生じる（表\ref{tab:diff}の1行目）．(ii) 解像度の項を含まない $Q$ は，一貫して遠いカメラを好む．(iii) 2台条件は順位付けを改善しなかった（条件なしで\N{accQnm}，ありで\N{accQ}）．(iv) Neural 3D Video\cite{n3dv}の前方型データを用いた予備実験では，$Q$ の幾何情報を16台すべてを用いた再構成から求めたため，情報の漏れがある．それでも，$Q$ で最適化した配置は均等配置に劣った（6台で\N{nvSA6}対\N{nvSpread6}~dB，8台で\N{nvSA8}対\N{nvSpread8}~dB）．(v) Panoptic では，画像全体を再構成すると，24台すべてを用いても失敗した．何もないドームの壁から生じた浮遊物が人物を覆ったためである．そこで，切り抜いた被写体のみを評価した．
+
+\section{限界}
+合成データの被写体は，手続き的テクスチャを持つ単純な形状を組み合わせたものである．実データは1人，101フレームの1シーケンス，1つのドームに限られる．骨格から作成したマスクの縁には背景がわずかに残り，達成できる PSNR を制限している．各状態は独立に再構成しており，時間方向の4DGSや逐次配信のモデル\cite{wu4dgs,3dgstream}は用いていない．広い候補と Panoptic の実行では，学習の乱数シードが1つである．また，指標の計算には動きのサンプル（本研究ではシーンの幾何情報または公開されている骨格）が必要である．画角，注視点，帯域，遅延は変化させておらず，評価したのは被写体の PSNR のみである．なお，Panoptic のデータの利用は非商用の研究目的に限られる．
+
+\section{まとめ}
+学習不要の角度に基づく指標は，同じ台数のカメラ配置を適切に順位付けし，台数のみを用いる場合より正確に最少台数を予測できる．ただし，その性能の大部分は角度の項によるものである．指標を最適化することが有効かどうかは，候補の集合に依存する．規則的なリングでは，均等配置がすでにほぼ最適である．カメラ構成の形状を自由に選べる場合は解像度の項が不可欠であり，その主な役割は適切な距離を選ぶことである．不規則な実ドームでは，最適化は多くの場合でそれぞれの固定のルールを\N{PvsRing}〜\N{PvsSpread}~dB上回るが，結果を見た後に選んだ最良のルールもほぼ同程度の性能である．したがって，実際のカメラ構成の設計では，均等配置を出発点とし，指標を距離の選択と不規則な候補の補正に用いるのが妥当である．また，それ以上の改善は限定的であると見込むべきである．
+
+\section*{生成AIの利用について}
+本研究では，研究の支援を目的として生成AI（Claude (Anthropic)）を使用した．使用した範囲は，(1) 原稿の一部の作成と推敲，(2) コードの一部の作成と確認，(3) 本文の一部の日英翻訳である．AIの出力（コードおよび参考文献を含む）はすべて著者が確認・修正しており，本論文の内容に対する責任はすべて著者が負う．
+
+\input{bib.tex}
+\end{document}

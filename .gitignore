@@ -1,0 +1,17 @@
+# rendered / downloaded data (regenerate with make_scene.py / prep_real.py)
+data/
+data2/
+data3/
+data4/
+data5/
+data_real/
+ext/
+preview*.png
+__pycache__/
+*.pyc
+venv/
+.venv/
+data6/
+data7/
+data_panoptic/
+*.log

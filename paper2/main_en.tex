@@ -1,0 +1,154 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{newtxtext,newtxmath}
+\usepackage{graphicx,amsmath,booktabs,xcolor,tikz,microtype}
+\usepackage[hidelinks]{hyperref}
+\usetikzlibrary{positioning,arrows.meta}
+\urlstyle{same}
+\input{gen/numbers.tex}
+\newcommand{\N}[1]{\ifcsname pn@#1\endcsname\csname pn@#1\endcsname\else\errmessage{Undefined number: #1}\fi}
+
+\begin{document}
+\title{When Does Optimizing Camera Placement Help?\\ A Training-Free Quality Score for Placing\\ a Few Cameras around Moving People\\ in Gaussian Splatting}
+\author{\IEEEauthorblockN{Konosuke Yamasaki}
+\IEEEauthorblockA{School of Game Development and Extended Reality, Asia Pacific University of Technology \& Innovation\\ Kuala Lumpur, Malaysia \quad konosukemsaki@gmail.com}}
+\maketitle
+
+\begin{abstract}
+Live free-viewpoint video of moving people with Gaussian splatting must decide, before any reconstruction, how many cameras to use and where. We study whether a training-free geometric score can make this decision. For each visible surface point and viewer, the score $Q$ measures the angle to the nearest selected camera that sees the point. It also requires two views. $Q_\mathrm{res}$ adds a resolution factor. We optimize layouts for the worst 20\% of motion states and viewers by simulated annealing. We test the score against scene-free placement rules on \N{runsTotal} trained 3DGS reconstructions. Evaluation always uses motion states and viewers not used for optimization. For ranking layouts with the same camera count, $Q$ is correct in \N{accQ} of pairs, and an even-spacing rule in \N{accRule}. However, the angle term alone already reaches \N{accAng}. On a rig with three ring distances, $Q_\mathrm{res}$ selects the best distance in \N{pickQres} cases, while $Q$ always selects the farthest. On a real 360\textdegree{} dome (CMU Panoptic), $Q$-optimized layouts beat a chest-height ring by \N{PvsRing}~dB. But they gain only \N{PvsBest}~dB over the best rule chosen after the fact. On regular ring candidates, optimization does not beat even spacing. So the score is useful for ranking layouts and choosing the rig shape, and optimization pays off mainly when candidate positions are irregular. The real data cover one person, and most runs use a single training seed. Code: \url{https://github.com/InterNettyNet/live-gs-camera-placement}.
+\end{abstract}
+
+\begin{IEEEkeywords}
+camera placement, free-viewpoint video, Gaussian splatting, multi-view capture, view planning
+\end{IEEEkeywords}
+
+\section{Introduction}
+Free-viewpoint broadcasting of sports, stage performances and telepresence is becoming practical. 3D Gaussian splatting (3DGS)~\cite{kerbl} and its dynamic extensions~\cite{wu4dgs,luiten,3dgstream} make this possible. So does feed-forward human reconstruction from a handful of cameras~\cite{gps,telealoha,tele360}. The first engineering decision in such a system is the camera rig. Equipment cost, set-up time, uplink bandwidth and reconstruction time all grow roughly linearly with the number of cameras. So operators want the fewest cameras that still give an acceptable image from every seat. In practice, the layout is chosen by experience, usually as an evenly spaced ring.
+
+We ask when a training-free score can do better than such rules. Earlier versions of this study compared optimized layouts mostly with a full ring, and counted repeated seeds as independent pairs. Here we compare against explicit scene-free rules under identical training, and report where optimization helps and where it does not. Our contributions are:
+\begin{enumerate}
+\item A formulation of minimum-camera placement with a quantile constraint over motion states and viewers. A training-free score $Q$ and a resolution-aware variant $Q_\mathrm{res}$. An evaluation protocol that keeps optimization and evaluation data apart and compares with rules under identical reconstruction settings.
+\item Evidence on ranking: within the same camera count, $Q$ orders layouts correctly in \N{accQ} of pairs (rule: \N{accRule}). It also predicts the minimum camera count across settings better than camera count alone.
+\item Evidence on optimization: it does not beat even spacing on regular rings, and $Q_\mathrm{res}$ picks the right ring distance. On an irregular real dome, it gains \N{PvsRing} to \N{PvsSpread}~dB over fixed rules, but only \N{PvsBest}~dB over the best rule chosen after the fact.
+\end{enumerate}
+
+\section{Related Work}
+\textbf{Camera placement for view synthesis.} Shidanshidi \emph{et al.}~\cite{shidanshidi} derived the minimum camera count of light-field free-viewpoint video from sampling density. Tang \emph{et al.}~\cite{tang} placed cameras for 6-DoF video without the 3D scene. Space between Views~\cite{sbv} studies placement for novel view synthesis of static scenes. Cao \emph{et al.}~\cite{cao} optimize placement with a neural observation field. Sampling theory~\cite{chai,llff} gives the sampling density that image-based rendering needs, but no such rule exists for optimization-based reconstruction~\cite{ramamoorthi}.
+\textbf{Sensor planning and dynamic capture.} Mittal and Davis~\cite{mittal} plan sensors under random occlusion. Rigs for motion capture~\cite{rahimian}, depth cameras~\cite{chabra} and 4D multi-view stereo~\cite{osinski} are designed with coverage or resolution criteria. These works do not evaluate rendered image quality over a viewing region.
+\textbf{View selection.} FisherRF~\cite{fisherrf}, COVER~\cite{cover} and next-best-view for dynamic 3DGS~\cite{nbv} select views one by one from existing candidates. They do not look for the minimum rig for a distribution of motions.
+\textbf{Sparse-camera human capture.} GPS-Gaussian~\cite{gps}, Tele-Aloha~\cite{telealoha} and Tele360~\cite{tele360} fix a rig and design the reconstruction. We study the rig itself.
+
+\section{Method}
+\begin{table*}[t]
+\centering
+\caption{Optimized layouts vs.\ rules: paired PSNR difference over held-out states (mean $\pm$ s.e.) and number of (state, $N$) cases won. Stage pools $N=4$--12; wide rigs pool $N=4$--8; Panoptic pools $N=4$--12.}
+\label{tab:diff}
+\input{gen/tab_diff_en.tex}
+\end{table*}
+
+\subsection{Problem}
+The subject state $\theta$ (positions, orientations, poses, number of people) follows a distribution $p(\theta)$. Viewers may stand anywhere in a viewing region $R$. From candidate cameras $\mathcal{C}$ we choose $S\subseteq\mathcal{C}$:
+\begin{equation}
+\min_{S\subseteq\mathcal{C}} |S| \quad \text{s.t.}\quad F^{-1}_{\theta\sim p,\,v\sim U(R)}(q) \ge \varepsilon,
+\end{equation}
+where $F^{-1}(q)$ is the $q$-quantile of the rendered PSNR over states and viewers, for the reconstruction from $S$. To evaluate it, we must train a reconstruction for each candidate layout, so we replace it with a training-free score.
+
+\subsection{Training-free score}
+We sample surface points $x$ on the subject by area. For a viewer $v$ that sees $x$, let
+\begin{equation}
+\alpha(x,v;S)=\min_{c\in S,\ c\rhd x}\angle(v-x,\ c-x),
+\end{equation}
+where $c\rhd x$ means that camera $c$ sees $x$ unoccluded and in frame. Inputs close to the viewing direction reduce view-dependent error~\cite{chai}, and geometry is constrained only by two or more views. So the point score is
+\begin{equation}
+g(x,v;S)=\exp\!\left(-\frac{\alpha^2}{2\sigma^2}\right)\cdot\mathbf{1}[n_S(x)\ge 2],
+\end{equation}
+where $n_S(x)$ is the number of selected cameras that see $x$, and $\sigma=20^\circ$. $Q(S;\theta,v)$ is the mean of $g$ over the points visible from $v$. The variant $Q_\mathrm{res}$ multiplies each camera's angle term by $\min(1,\|v-x\|/\|c-x\|)$ before taking the best camera. So a camera farther from the point than the viewer counts less.
+
+\subsection{Search}
+The constraint is on a low quantile. So the objective is the mean of the worst 20\% of $Q$ over sampled states and viewers (CVaR$_{0.2}$~\cite{cvar}). Simulated annealing~\cite{sa} runs 2000 moves, with the temperature decaying geometrically from $10^{-2}$ to $10^{-4}$. A move shifts one camera to a neighbouring rig slot (1--2 azimuth steps, or another ring row). For irregular candidates, a move swaps the camera with any unused candidate instead. Figure~\ref{fig:overview} summarizes the pipeline.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[font=\scriptsize, node distance=3mm and 3mm,
+  box/.style={draw, rounded corners=2pt, align=center, minimum height=9mm, text width=24mm, inner sep=2pt},
+  ev/.style={box, fill=black!6}, arr/.style={-{Stealth[length=2mm]}, thick}]
+\node[box] (in) {Candidates $\mathcal{C}$,\\ motion samples $\theta_k$,\\ viewer samples $v_j$};
+\node[box, right=of in] (geo) {Surface points $x$,\\ visibility $c\rhd x$\\ (ray cast / skeleton)};
+\node[box, right=of geo] (g) {Point score $g$:\\ angle $\alpha$, $\geq$2 views,\\ (resolution factor)};
+\node[box, below=6mm of g] (q) {$Q$ per $(\theta_k,v_j)$,\\ objective CVaR$_{0.2}$};
+\node[box, left=of q] (sa) {Simulated\\ annealing over $S$,\\ $|S|=N$};
+\node[box, left=of sa] (s) {Layout $S$};
+\node[ev, below=6mm of sa, text width=60mm] (eval) {Held-out states and viewers: train 3DGS per state, PSNR on the subject;\\ compare with scene-free rules under identical training};
+\draw[arr] (in) -- (geo); \draw[arr] (geo) -- (g); \draw[arr] (g) -- (q);
+\draw[arr] (q) -- (sa); \draw[arr] (sa) -- (s); \draw[arr] (s.south) -- (s.south |- eval.north);
+\end{tikzpicture}
+\caption{Overview. The score is computed from geometry only; image quality is measured only on states and viewers that the search never saw.}
+\label{fig:overview}
+\end{figure}
+
+\section{Experimental Setup}
+\begin{table*}[t]
+\centering
+\caption{Wide rig (144 candidates at 2.5/4/6~m), subject PSNR [dB], mean / worst 10\% over 7 held-out states $\times$ 30 viewers.}
+\label{tab:wide}
+\input{gen/tab_wide_en.tex}
+\end{table*}
+
+\textbf{Synthetic scenes.} Blender (Cycles) renders textured articulated figures (cylinders and spheres with procedural checker, noise and wave textures) moving in a 1.3~m disc. A second person appears with probability 0.7. Visibility is computed by ray casting. The \emph{fixed rig} has 48 candidates on a 4~m ring: 24 azimuths $\times$ heights 1.0/2.2~m, with a 55\textdegree{} field of view and 320$\times$320~px. Viewers are 30 random positions in an annulus (radius 3--4.5~m, height 0.8--2.4~m), either all around (360\textdegree) or in the front half (stage, 180\textdegree). The \emph{wide rig} has 144 candidates: the same rings at radii 2.5, 4 and 6~m. It uses two motion models: uniform two-person motion, and biased motion with up to three people centred 0.7~m to one side. The search uses 48 separate optimizer viewers, never the 30 evaluation viewers.
+
+\textbf{Real 360\textdegree{} data.} We use the public CMU Panoptic sequence \texttt{171204\_pose1\_sample}~\cite{panoptic,panopticpami}. Its 31 HD dome cameras are 1.8--2.8~m from the centre and 0.7--3.4~m high. Seven of them, chosen by farthest-point sampling of directions, serve as held-out viewers, and the other 24 are candidates. We take eight states evenly from the 101 frames: four for the search and four for evaluation. Images are undistorted to 480$\times$270~px, and the person is cut out with a mask projected from the released 3D skeleton. The same skeleton gives the surface points for $Q$, so no reconstruction from all cameras enters the score. The search uses 48 virtual viewers.
+
+\textbf{Reconstruction and metric.} We reconstruct each state independently with 3DGS (gsplat~\cite{gsplat} on PyTorch~\cite{pytorch}; loss $0.8\,L_1+0.2$ SSIM~\cite{ssim}). Synthetic runs use 5000 iterations and 30k random initial points in the capture volume. Panoptic runs use 7000 iterations. They start from points triangulated only from the selected camera pairs near the skeleton, plus 20k random points around the subject. Every layout in a comparison uses identical settings. The metric is PSNR inside the dilated subject mask. We report the mean and the worst 10\% over (state, viewer). Differences are paired per held-out state and given as mean $\pm$ standard error over states. The seed-to-seed standard deviation is \N{seedSD}~dB (three seeds, fixed rig).
+
+\textbf{Rules.} Rules use no scene knowledge. On the 4~m rig, and on each radius of the wide rig, the rule is an even ring with alternating heights. For the stage, it is an even ring over the front half. On Panoptic, we use a chest-height ring in two rotations, and a farthest-point spread of viewing directions. The ring takes the candidate nearest to each even azimuth and prefers heights near 1.5~m. Random layouts are also included.
+
+\section{Results}
+\begin{table}[t]
+\centering
+\caption{Training-free indicators vs.\ subject PSNR (fixed rig, \N{units} units). 95\% CI by bootstrap over states.}
+\label{tab:rank}
+\setlength{\tabcolsep}{4pt}
+\input{gen/tab_rank_en.tex}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Stage (180\textdegree) setting, subject PSNR [dB], mean / worst 10\% over 7 held-out states $\times$ 30 viewers.}
+\label{tab:stage}
+\setlength{\tabcolsep}{3.5pt}
+\input{gen/tab_stage_en.tex}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{CMU Panoptic, subject PSNR [dB], mean / worst 10\% over 4 held-out states $\times$ 7 viewers.}
+\label{tab:pano}
+\setlength{\tabcolsep}{3pt}
+\input{gen/tab_pano_en.tex}
+\end{table}
+
+\subsection{Ranking layouts and predicting the camera count}
+Table~\ref{tab:rank} re-analyses the \N{runsOld} fixed-rig runs as \N{units} (state, layout) units, with seeds averaged. It excludes a planner-validation set. Among \N{pairs} same-count pairs whose PSNR differs by at least 0.2~dB, $Q$ orders \N{accQ} correctly, the even-spacing rule \N{accRule} and coverage \N{accCov}. The angle term alone reaches \N{accAng}, and dropping the two-view term gives \N{accQnm}, so the angular part carries the signal. An earlier count of \N{oldAcc} over \N{oldPairs} pairs had included pairs of the same layout under different seeds. On the wide rig, $Q_\mathrm{res}$ ranks better than $Q$ (\N{accWQresU}/\N{accWQresB} vs.\ \N{accWQU}/\N{accWQB} for uniform/biased motion). On Panoptic, $Q$ reaches \N{accPano} (\N{pairsPano} pairs). For the minimum count, we calibrate a quadratic PSNR($Q$) map on the 360\textdegree{} experiments. It predicts the stage experiments' minimum $N$ for targets of 22--27~dB in \N{minNQa} cases. A camera-count-only curve does so in \N{minNNa}; in the reverse direction, the results are \N{minNQb} versus \N{minNNb}.
+
+\subsection{Regular ring candidates}
+Table~\ref{tab:diff} summarizes all comparisons of optimization with rules. With all-around viewers, optimizing on 15 sampled viewers overfits: at $N{=}8$ it loses \N{expTwoSA}~dB to the ring. With dense viewer samples (the 48 candidate positions), the search converges to the ring itself (\N{expTwoSAD}~dB). For the stage (Table~\ref{tab:stage}), the optimized layouts move all or all but one of the cameras to the audience side. But the hand-made front ring already does that. The difference is \N{stage4} at $N{=}4$, \N{stage8} at 8 and \N{stage12} at 12~dB. On a regular ring, optimizing $Q$ adds little to even spacing over the audience arc.
+
+\subsection{A rig with room to optimize}
+On the wide rig (Table~\ref{tab:wide}), distance matters most. The 4~m ring beats the 2.5~m ring by \N{nearGapLo}--\N{nearGapHi}~dB, and the 6~m ring also falls behind. Plain $Q$ ignores sampling resolution and chooses the 6~m ring among the rules in \N{pickQfar} cases. Its optimized layouts lose \N{QvsFourU}~dB (uniform) and \N{QvsFourB}~dB (biased) to the 4~m ring. $Q_\mathrm{res}$ selects the 4~m ring in \N{pickQres} cases. Its optimized layouts beat the 6~m ring (\N{QresvsSixU}, \N{QresvsSixB}~dB) and the 2.5~m ring (\N{QresvsNearU}, \N{QresvsNearB}~dB). They match the 4~m ring under biased motion (\N{QresvsFourB}~dB). Under uniform motion they still lose (\N{QresvsFourU}~dB), because at $N{=}8$ the search mixed in 2.5~m cameras.
+
+\subsection{Real 360\textdegree{} dome}
+On Panoptic (Table~\ref{tab:pano}), the candidates are irregular, and the result of a rule depends on its rotation. The two ring rotations differ by up to \N{rotMax}~dB (at $N{=}\N{rotMaxN}$). The $Q$-optimized layouts beat the chest-height ring by \N{PvsRing}~dB (\N{PvsRingW} cases). They beat the rotated ring by \N{PvsRingb}~dB (\N{PvsRingbW}) and the spread rule by \N{PvsSpread}~dB (\N{PvsSpreadW}). Against the best of the three rules chosen \emph{after} seeing the results, the gain is \N{PvsBest}~dB (\N{PvsBestW}). If we use $Q$ only to choose among the rules, it picks the best one for \N{pickPano} camera counts.
+
+\subsection{What did not work}
+(i) Optimizing on a few viewer samples overfits (Table~\ref{tab:diff}, first row). (ii) $Q$ without a resolution term consistently prefers distant cameras. (iii) The two-view term did not improve ranking (\N{accQnm} without it, \N{accQ} with it). (iv) In a front-facing pilot on Neural 3D Video~\cite{n3dv}, we computed $Q$'s geometry from a reconstruction using all 16 cameras, which leaks information. Even so, $Q$-optimized layouts lost to even spacing (\N{nvSA6} vs.\ \N{nvSpread6}~dB at six cameras, \N{nvSA8} vs.\ \N{nvSpread8} at eight). (v) On Panoptic, reconstructing the full images failed even with all 24 candidates, because floaters from the bare dome walls covered the person. We therefore evaluate the cut-out subject only.
+
+\section{Limitations}
+The synthetic subjects are articulated primitives with procedural textures. The real data are one person, one 101-frame sequence and one dome. The skeleton masks leave a thin background halo, and this limits the attainable PSNR. Each state is reconstructed independently, not with a temporal 4DGS or streaming model~\cite{wu4dgs,3dgstream}. The wide-rig and Panoptic runs use one training seed. The score needs samples of the motion (here, the scene geometry or the released skeleton). We did not vary field of view, aim point, bandwidth or latency, and measured only PSNR on the subject. The Panoptic data are licensed for non-commercial research.
+
+\section{Conclusion}
+A training-free angular score ranks camera layouts of the same size well, and predicts the minimum camera count better than counting cameras. However, its angular core does most of the work. Whether optimizing the score pays off depends on the candidate set. On regular rings, even spacing is already near optimal. When the rig shape is free, a resolution term is essential, and it mainly selects the right distance. On an irregular real dome, optimization beats each fixed rule in most cases, by \N{PvsRing} to \N{PvsSpread}~dB. However, the best rule picked after the fact is almost as good. Practical rig design should therefore start from even spacing, and use the score to choose the distance and to repair irregular candidate sets. Designers should expect modest gains beyond that.
+
+\section*{Declaration of generative AI use}
+I used generative AI tools (Claude (Anthropic)) to support this research. I used them for three tasks: (1) writing and editing parts of the manuscript, (2) writing and checking parts of the code, and (3) translating some parts of the text between Japanese and English. I checked and corrected all AI outputs, including the code and the references. I take full responsibility for the content of this paper.
+
+\input{bib.tex}
+\end{document}

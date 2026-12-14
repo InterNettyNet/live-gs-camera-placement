@@ -1,0 +1,42 @@
+{
+ "exp4": {
+  "data6_4": {
+   "Q": "ring_r2",
+   "Q_res": "ring_r1"
+  },
+  "data6_6": {
+   "Q": "ring_r2",
+   "Q_res": "ring_r1"
+  },
+  "data6_8": {
+   "Q": "ring_r2",
+   "Q_res": "ring_r1"
+  },
+  "data7_4": {
+   "Q": "ring_r2",
+   "Q_res": "ring_r1"
+  },
+  "data7_6": {
+   "Q": "ring_r2",
+   "Q_res": "ring_r1"
+  },
+  "data7_8": {
+   "Q": "ring_r2",
+   "Q_res": "ring_r1"
+  }
+ },
+ "exp5": {
+  "4": {
+   "Q": "ringb"
+  },
+  "6": {
+   "Q": "ringb"
+  },
+  "8": {
+   "Q": "ring"
+  },
+  "12": {
+   "Q": "ringb"
+  }
+ }
+}

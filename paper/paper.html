@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>動的シーンのライブGaussian Splatting配信における最小カメラ台数と配置：学習不要の品質予測指標による検討</title>
+<style>
+@page { size: A4; margin: 18mm 17mm 18mm 17mm; }
+body { font-family: "Yu Mincho", "YuMincho", "MS Mincho", serif; font-size: 10pt; line-height: 1.6; color: #111; margin: 0; }
+h1 { font-family: "Yu Gothic", "Meiryo", sans-serif; font-size: 15pt; line-height: 1.4; text-align: center; margin: 0 0 6pt; }
+.subtitle { text-align: center; font-size: 10pt; margin-bottom: 4pt; }
+.author { text-align: center; font-size: 10pt; margin-bottom: 12pt; color: #333; }
+h2 { font-family: "Yu Gothic", "Meiryo", sans-serif; font-size: 11.5pt; margin: 14pt 0 4pt; border-bottom: 0.6pt solid #999; padding-bottom: 1pt; }
+h3 { font-family: "Yu Gothic", "Meiryo", sans-serif; font-size: 10.5pt; margin: 10pt 0 3pt; }
+p { margin: 0 0 6pt; text-align: justify; text-indent: 1em; }
+p.noindent { text-indent: 0; }
+.abstract { border: 0.6pt solid #999; padding: 8pt 10pt; margin: 0 0 10pt; font-size: 9.5pt; }
+.abstract p { text-indent: 0; margin: 0 0 4pt; }
+.kw { font-size: 9pt; margin-top: 4pt; }
+.etitle { text-align: center; font-family: "Times New Roman", serif; font-size: 11.5pt; font-weight: bold; line-height: 1.35; margin: 0 0 8pt; }
+.abstract.en p { font-family: "Times New Roman", serif; font-size: 9.5pt; text-align: justify; }
+figure { margin: 8pt 0 10pt; text-align: center; page-break-inside: avoid; }
+figure img { max-width: 100%; }
+figure.half img { width: 62%; }
+figcaption { font-size: 8.8pt; text-align: left; margin-top: 3pt; line-height: 1.45; }
+table { border-collapse: collapse; margin: 6pt auto 4pt; font-size: 8.8pt; page-break-inside: avoid; }
+th, td { border-top: 0.5pt solid #888; border-bottom: 0.5pt solid #888; padding: 2pt 6pt; text-align: center; }
+th { background: #f0efec; font-family: "Yu Gothic", sans-serif; font-weight: 600; }
+td.l, th.l { text-align: left; }
+.tcap { font-size: 8.8pt; text-align: left; margin: 8pt 0 2pt; }
+h2, h3, .tcap { break-after: avoid; page-break-after: avoid; }
+.best { font-weight: bold; }
+ul, ol { margin: 0 0 6pt; padding-left: 1.6em; }
+li { margin-bottom: 2pt; }
+.refs { font-size: 8.6pt; line-height: 1.45; }
+.refs li { margin-bottom: 2pt; }
+math { font-size: 1.05em; }
+.eq { display: flex; align-items: center; justify-content: center; margin: 4pt 0 6pt; }
+.eq .no { margin-left: auto; padding-left: 12pt; }
+.eq .body { margin-left: auto; }
+code { font-family: Consolas, monospace; font-size: 8.8pt; }
+</style>
+</head>
+<body>
+
+<h1>動的シーンのライブGaussian Splatting配信における<br>最小カメラ台数と配置：学習不要の品質予測指標による検討</h1>
+<div class="etitle">Minimum Number and Placement of Cameras for Live Gaussian Splatting<br>Streaming of Dynamic Scenes: A Study with a Training-Free Quality Predictor</div>
+<div class="author">山崎 幸之助（Konosuke Yamasaki）<br>School of Game Development and Extended Reality, Asia Pacific University of Technology &amp; Innovation, Kuala Lumpur, Malaysia<br>Corresponding author / 責任著者: konosukemsaki@gmail.com<br>Code / コード: <a href="https://github.com/InterNettyNet/live-gs-camera-placement">https://github.com/InterNettyNet/live-gs-camera-placement</a></div>
+
+<div class="abstract">
+<p><b>概要</b>　決められた範囲内で動く人物を3D/4D Gaussian Splatting（3DGS/4DGS）でライブ配信する場合，目標の画質を満たすには何台のカメラをどこに設置すればよいか．本研究では，この問いを，動きの分布と視聴範囲の両方にわたる画質の下位分位点に対する制約付き最小化として定式化した．そのうえで，再構成の学習を行わずに配置の良否を推定する幾何学的な予測指標 <i>Q</i> と，それを用いた焼きなまし法による配置探索を検討した．実験は，カメラの並び方と客席の形状（全周型・前方型）を，合成シーンと実データの2×2で組み合わせて構成した．（1）〜（4）は合成シーンでの363回の再構成実験（実験1〜3）から，（5）は一直線のカメラ列での196回（実験4）から，（6）は校正に使っていない新しい動き状態での108回の学習から，（7）は2つの実データ（前向きのカメラ列の Neural 3D Video と，全周のドームの CMU Panoptic）から得られた．（1）<i>Q</i> は被写体PSNRと順位相関0.91で対応し，カメラ台数のみ（0.85）よりも高かった．同じ台数の2配置の優劣は212組中88%で正しく判定できたが，平均角度差のみでもほぼ同じ精度（87%）が得られた．（2）視聴範囲を少数のサンプル視点で代表させて配置を最適化すると過学習が生じ，評価用視点では等間隔リングより最大1.0 dB劣化した．視点を密に配置すると最適化の結果はリングに収束し，全周から視聴する条件ではリングがほぼ最適であった．（3）客席が片側180°に限られる舞台型の条件では，カメラを客席側に集めることで，26 dBに必要な台数が，試した台数（4・6・8・12台）の中では全周リングの12台から8台に減った．<i>Q</i> の最適化は，明示的な指示なしにカメラを客席側へ移動させたが（12台では12台中11台），客席側に等間隔に並べる単純な規則も同じ8台で26 dBに達した．この規則に対する <i>Q</i> の最適化の差は台数により−0.49〜+1.20 dBで，一貫した改善はなかった．（4）ある条件で校正した <i>Q</i> から別条件の最小台数を予測すると，15件中11件が一致した．（5）同じ客席に対してカメラを一直線に並べると，直線が見込む範囲（方位±45°）の内側の視点では前方の半円と同じ8台で26 dBに達したが，外側の視点では試したどの台数・配置でも十分な画質が得られず（12台で17.9 dB），全体では12台でも22.5 dBにとどまった．直線の中では等間隔が最良で，<i>Q</i> の最悪側を最大化すると，カメラで覆えない視点に近づこうとしてカメラが両端に偏り，等間隔より1.1〜3.3 dB劣化した．事後の診断として最適化用の視点を直線が見込む範囲に限定すると，等間隔とほぼ同じ画質となった．（6）これらをまとめた設計ツールの予測誤差は，事前に決めた校正では平均1.11 dB（すべて楽観側）で，検証結果を見た後に客席の角度の項を加えると0.66 dBになった（事後の修正であり，独立な検証ではない）．舞台型で推奨した9台は26 dBを満たした（実測では8台で足りた）が，全周型では必要台数を2台少なく見積もった．26 dB付近では1台あたりの画質の向上が小さいため，わずかな予測誤差でも必要台数が1〜2台ずれる．（7）前方型の実データ（1シーン・1フレーム）では，6〜8台で，客席にあたる範囲を均等に覆う等間隔の配置が最も良く，少数の視点サンプルで最適化した配置は劣った（ただし4台では等間隔の配置の再構成が破綻して中央に集めた配置が，12台ではランダムな配置が最も良かった）．前方型の結果は，合成シーンの対応する条件（範囲内の視点では等間隔が最良）と整合した．全周型の実データ（1人，評価4状態）では，候補の位置が不規則なため，規則による配置の結果が回転の取り方だけで最大1.35 dB変化した．<i>Q</i> の最適化は，事前に決めた3つの規則を平均0.51〜0.64 dB上回った（16組中12〜14組）．ただし，状態と台数ごとに結果を見て選んだ最良の規則との差は0.15 dBにとどまった．</p>
+<p class="kw"><b>キーワード</b>：カメラ配置，自由視点映像，3D Gaussian Splatting，4D Gaussian Splatting，ライブ配信，視点選択</p>
+</div>
+
+<div class="abstract en">
+<p><b>Abstract</b>&nbsp; A person moves within a given area and is streamed live with 3D/4D Gaussian Splatting (3DGS/4DGS). How many cameras are needed to meet a target image quality, and where should they be placed? We treat this as a problem of minimizing the number of cameras. The constraint is on a lower quantile of image quality over both the motion distribution and the viewing region. We study a geometric predictor <i>Q</i> that estimates the quality of a placement without training a reconstruction. We also study a placement search by simulated annealing that uses <i>Q</i>. The experiments form a 2×2 design: camera arrangement and audience shape (all-around vs. front only), with synthetic vs. real data. Findings (1)–(4) come from 363 reconstructions of synthetic scenes (Experiments 1–3). Finding (5) comes from 196 runs with a straight camera line (Experiment 4). Finding (6) comes from 108 training runs on new motion states that were not used for calibration. Finding (7) comes from two real datasets: Neural 3D Video (a front-facing camera row) and CMU Panoptic (an all-around dome). (1) <i>Q</i> agrees with foreground PSNR with a rank correlation of 0.91. This is higher than the camera count alone (0.85). For two placements with the same number of cameras, <i>Q</i> chose the better one in 88% of 212 pairs. However, the mean angular gap alone is almost as accurate (87%). (2) We optimized the placement on a few sample viewpoints that stand in for the viewing region. This overfits: at the evaluation viewpoints, the result is up to 1.0 dB worse than an evenly spaced ring. With dense viewpoints, the optimization converges to the ring. When viewers surround the scene, the ring is close to optimal. (3) In a stage setting, the audience occupies one 180° side. Here, gathering the cameras on the audience side reduced the number of cameras needed for 26 dB. Among the tested counts (4, 6, 8, 12), it fell from 12 (all-around ring) to 8. Optimizing <i>Q</i> moved the cameras to the audience side without being told to (11 of 12 with 12 cameras). But a simple rule also reached 26 dB with 8 cameras: space the cameras evenly on the audience side. Compared with this rule, the <i>Q</i>-optimized placement differed by −0.49 to +1.20 dB, depending on the number of cameras. There was no consistent improvement. (4) We calibrated <i>Q</i> in one setting and used it to predict the minimum number of cameras in another setting. The prediction matched in 11 of 15 cases. (5) Next, we put the cameras on a straight line facing the same audience. Viewpoints inside the angle that the line subtends at the stage (±45°) reached 26 dB with 8 cameras. This is the same number as the front arc. But viewpoints outside this angle were not served by any of the tested numbers or arrangements of cameras (17.9 dB with 12). So the overall mean stayed at 22.5 dB, even with 12 cameras. Even spacing was best on the line. Maximizing the worst side of <i>Q</i> pushed the cameras to the two ends to chase unreachable viewpoints. This lost 1.1–3.3 dB against even spacing. In a post-hoc diagnostic, we limited the optimizer viewpoints to the line’s own span. This gave the same quality as even spacing. (6) We built a design tool on these results. With the calibration fixed in advance, its mean prediction error was 1.11 dB (all optimistic). After we added an audience-angle term in view of the validation results, the error was 0.66 dB. This is a post-hoc correction, not an independent validation. The 9 cameras recommended for the stage reached 26 dB (8 were enough in the measurements). In the all-around case, the tool underestimated the number by 2. Near 26 dB, each additional camera improves quality only slightly. So even a small prediction error shifts the number of cameras by 1–2. (7) We also used front-facing real data (one scene, one frame). With 6–8 cameras, an evenly spaced selection that covers the range of the audience was best. Placements optimized on a few sample viewpoints were worse. (With 4 cameras, a clustered selection was best; with 12, a random one was best.) The front-facing result agrees with the matching synthetic setting (even spacing is best for viewpoints inside the rig’s span). On the all-around real data (one person, four evaluation states), the candidates are irregular. A rule’s result changes by up to 1.35 dB with its rotation alone. The <i>Q</i>-optimized layouts beat the three rules fixed in advance by 0.51–0.64 dB on average (12–14 of 16 cases). But they beat the best rule chosen per state and camera count after seeing the results by only 0.15 dB.</p>
+<p class="kw"><b>Keywords</b>: camera placement, free-viewpoint video, 3D Gaussian Splatting, 4D Gaussian Splatting, live streaming, view selection</p>
+</div>
+
+<h2>1　はじめに</h2>
+<p>3D Gaussian Splatting（3DGS）<a href="#r1">[1]</a>とその動的シーンへの拡張（4DGS）<a href="#r2">[2,3]</a>により，多視点映像から任意視点の映像を実時間で描画できるようになった．さらに，逐次学習による配信<a href="#r4">[4]</a>や，学習なしで少数のカメラから人物を再構成する手法<a href="#r5">[5,6,7]</a>が登場し，スポーツ・舞台・遠隔会議などをライブで自由視点配信する応用が現実的になりつつある．</p>
+<p>こうしたシステムを実際に構築する際，最初に決めなければならないのはカメラの台数と配置である．カメラが多いほど画質は上がるが，機材費・設置の手間・伝送帯域・再構成の計算時間はほぼ台数に比例して増える．数百台のカメラを備えた撮影スタジオ<a href="#r30">[30]</a>もある一方，ライブ用途では台数を抑える必要があり，何台で十分かの判断は経験に頼っているのが現状である．</p>
+<p>カメラ配置の研究は古くからあるが，対象が静止シーンである<a href="#r8">[8,9,10]</a>，被覆率や解像度といった幾何的な基準を最適化しており描画画質を直接扱わない<a href="#r11">[11,12,13]</a>，あるいは既に置かれたカメラから視点を選ぶ問題を解いている<a href="#r14">[14,15]</a>，のいずれかであった．光線空間のサンプリング理論<a href="#r16">[16,17]</a>は最小のサンプリング密度を与えるが，NeRFや3DGSのような最適化型の再構成に対しては処方的な理論がないことが指摘されている<a href="#r18">[18]</a>．</p>
+<p>本研究は，(i) 動く被写体，(ii) 描画画質，(iii) 視聴範囲，(iv) 最小台数，の4つを同時に扱う問題設定を示し，学習不要の予測指標で台数と配置を見積もることがどこまでできるかを，カメラの並び方と客席の形（全周型・前方型）を合成シーンと実データの2×2で組み合わせて系統的に検証する．主な貢献は次のとおりである．</p>
+<ol>
+<li>動きの分布と視聴範囲にわたる画質の下位分位点を制約とする，最小カメラ台数・配置問題の定式化．</li>
+<li>点ごとの「視聴方向に最も近いカメラとの角度差」と多視点拘束から成る学習不要の品質予測指標 <i>Q</i> と，その最悪側（CVaR）を最大化する焼きなまし探索．</li>
+<li>学習済みの再構成で評価する実験プロトコル（最適化用と評価用で動き状態・視点を分ける）と，そのもとで得られた3つの知見：少数視点での最適化の過学習，全周型での等間隔リングのほぼ最適性，非対称な舞台型でカメラを客席側に集めることによる台数削減（客席側に等間隔に並べる単純な規則でも同じ台数に達する）．さらに，一直線のカメラ列では直線が見込む範囲外の視点では十分な画質が得られず，カメラで覆えない視点を最悪側の目的関数に含めると最適化が失敗すること．</li>
+<li><i>Q</i> による最小台数の予測と，学習長・評価指標・乱数シードに対する再検証，および前方型（Neural 3D Video）と全周型（CMU Panoptic）の2つの実データでの検証．</li>
+<li>会場の条件と目標画質から台数と配置を数分で出力する設計ツールと，校正に使っていない動き状態での実測による検証（予測誤差は，事前に決めた校正で平均1.11 dB，検証後に角度の項を加えた事後の校正で0.66 dB）．</li>
+</ol>
+
+<h2>2　関連研究</h2>
+<p><b>自由視点映像のカメラ配置．</b>Shidanshidiら<a href="#r8">[8]</a>は光線空間に基づく自由視点映像で，有効サンプリング密度から必要最小台数を計算した．Tangら<a href="#r9">[9]</a>は6DoF没入映像のために，3Dシーンにアクセスせずに配置を最適化した．Space between Views<a href="#r10">[10]</a>は新規視点合成のための配置を扱うが，対象は静止シーンである．KopanasとDrettakis<a href="#r29">[29]</a>は，部屋や家のような複雑な環境を自由に移動して見るときのNeRFの画質を上げるために，新しいカメラ位置を逐次提案する手法を示した．本研究の <i>Q</i> も視聴方向に近い観測を評価する点で類似しているが，動く被写体の状態の分布と視聴範囲にわたる最悪側を評価し，目標画質を満たす最小台数を求める点が異なる．Caoら<a href="#r19">[19]</a>はニューラル場で観測の良さを表して配置を最適化したが，やはり静止シーンを対象とする．</p>
+<p><b>動的シーン・モーションキャプチャ．</b>Rahimianら<a href="#r11">[11]</a>は動く対象による遮蔽を考慮してモーションキャプチャのカメラ配置を最適化した．Chabraら<a href="#r12">[12]</a>は既知の動的シーンに対して深度カメラの台数と配置を被覆に基づいて決めた．Osińskiら<a href="#r13">[13]</a>は4D多視点ステレオのカメラネットワークを幾何的な基準で設計した．特許では，対象領域の解像度の下限を満たす最小台数を求める装置が提案されている<a href="#r20">[20]</a>．いずれも描画画質や視聴範囲は直接扱っていない．</p>
+<p><b>視点選択と不確かさ．</b>FisherRF<a href="#r14">[14]</a>はFisher情報量で次に撮るべき視点を選び，Chenら<a href="#r15">[15]</a>は過去のカメラで観測が不足した形状の被覆に基づく指標（Fisher情報利得の近似）でカメラ視点を選ぶ．動的3DGSに対する次視点選択<a href="#r21">[21]</a>もある．これらは候補の中から視点を逐次選ぶ問題で，動きの分布にわたる最小台数を求めるものではない．</p>
+<p><b>少数カメラでの再構成．</b>4C4D<a href="#r22">[22]</a>は4台のカメラで4DGSを構築し，Tele-Aloha<a href="#r6">[6]</a>やTele360<a href="#r7">[7]</a>は少数のカメラから人物をライブで再構成する．これらは配置を固定して手法を設計しており，台数や配置を系統的に変えた評価はない．本研究はこれらの手法の前提となる「何台をどこに置くか」を扱う．</p>
+
+<h2>3　問題設定</h2>
+<p>被写体が動く範囲と，視聴者が仮想カメラを置ける視聴範囲 <i>R</i> が与えられるとする．被写体の状態 θ（位置・向き・姿勢・人数）は分布 <i>p</i>(θ) に従う．カメラは候補位置の集合 𝒞 から選び，選んだ集合を <i>S</i> ⊂ 𝒞，台数を <i>N</i> = |<i>S</i>| とする．再構成手法 <i>M</i> で状態 θ を再構成し，視点 <i>v</i> ∈ <i>R</i> から描画した画質を PSNR<sub><i>M</i></sub>(<i>S</i>; θ, <i>v</i>) と書く．本研究は次の問題を考える．</p>
+<div class="eq"><span class="body"><math display="block">
+<mrow><munder><mo movablelimits="false">min</mo><mrow><mi>S</mi><mo>⊂</mo><mi mathvariant="script">C</mi></mrow></munder><mo>|</mo><mi>S</mi><mo>|</mo>
+<mspace width="1em"/><mtext>s.t.</mtext><mspace width="0.6em"/>
+<msub><mi>F</mi><mrow><mi>θ</mi><mo>∼</mo><mi>p</mi><mo>,</mo><mi>v</mi><mo>∼</mo><mi>U</mi><mo>(</mo><mi>R</mi><mo>)</mo></mrow></msub><msup><mrow></mrow><mrow><mo>−</mo><mn>1</mn></mrow></msup><mo>(</mo><mi>q</mi><mo>)</mo><mo>≥</mo><mi>ε</mi>
+</mrow></math></span><span class="no">(1)</span></div>
+<p class="noindent">ここで <i>F</i><sup>−1</sup>(<i>q</i>) は (θ, <i>v</i>) にわたる PSNR の <i>q</i> 分位点（本研究では <i>q</i> = 0.1 または平均）である．帯域と遅延は台数にほぼ比例するため，本研究では <i>N</i> の上限として別に扱う．式(1)を直接解くには候補の組み合わせごとに再構成を学習する必要があり，現実的でない．そこで，学習を行わずに PSNR を見積もる指標を導入する．</p>
+
+<h2>4　学習不要の品質予測指標と配置探索</h2>
+<h3>4.1　予測指標 <i>Q</i></h3>
+<p>状態 θ の被写体表面から点 <i>x</i> を面積に比例してサンプルする．視点 <i>v</i> から見える点 <i>x</i> について，<i>x</i> を見ることができる選択カメラの中で，視聴方向に最も近いものとの角度差を</p>
+<div class="eq"><span class="body"><math display="block"><mrow>
+<mi>α</mi><mo>(</mo><mi>x</mi><mo>,</mo><mi>v</mi><mo>;</mo><mi>S</mi><mo>)</mo><mo>=</mo>
+<munder><mo movablelimits="false">min</mo><mrow><mi>c</mi><mo>∈</mo><mi>S</mi><mo>,</mo><mspace width="0.2em"/><mi>c</mi><mo>⊳</mo><mi>x</mi></mrow></munder>
+<mo>∠</mo><mo>(</mo><mi>v</mi><mo>−</mo><mi>x</mi><mo>,</mo><mspace width="0.2em"/><mi>c</mi><mo>−</mo><mi>x</mi><mo>)</mo>
+</mrow></math></span><span class="no">(2)</span></div>
+<p class="noindent">と定義する（<i>c</i> ⊳ <i>x</i> はカメラ <i>c</i> の視野内で，遮蔽されずに <i>x</i> が見えることを表す．遮蔽は光線追跡で判定する）．画像ベース描画では視聴方向に近い入力ほど見え方の誤差が小さく<a href="#r16">[16]</a>，また3DGSの形状は2台以上のカメラで拘束されてはじめて安定する．そこで点ごとのスコアを</p>
+<div class="eq"><span class="body"><math display="block"><mrow>
+<mi>g</mi><mo>(</mo><mi>x</mi><mo>,</mo><mi>v</mi><mo>;</mo><mi>S</mi><mo>)</mo><mo>=</mo>
+<mi>exp</mi><mo>(</mo><mo>−</mo><mfrac><msup><mi>α</mi><mn>2</mn></msup><mrow><mn>2</mn><msup><mi>σ</mi><mn>2</mn></msup></mrow></mfrac><mo>)</mo>
+<mo>·</mo><mn>𝟙</mn><mo>[</mo><msub><mi>n</mi><mi>S</mi></msub><mo>(</mo><mi>x</mi><mo>)</mo><mo>≥</mo><mn>2</mn><mo>]</mo>
+</mrow></math></span><span class="no">(3)</span></div>
+<p class="noindent">とし（<i>n</i><sub><i>S</i></sub>(<i>x</i>) は <i>x</i> を見る選択カメラの台数，σ = 20°），視点 <i>v</i> から見える点で平均したものを視点ごとの指標 <i>q</i>(<i>v</i>, θ; <i>S</i>) ∈ [0, 1] とする．配置全体の指標 <i>Q</i>(<i>S</i>) は，状態と視点にわたる <i>q</i> の平均である．候補カメラごとの角度と可視性をあらかじめ計算しておけば，計算時間は配置1つあたり数十ミリ秒である．</p>
+
+<h3>4.2　最悪側を重視した配置探索</h3>
+<p>式(1)は画質の下位分位点を制約とするので，探索の目的関数には <i>q</i> の下位20%の平均（CVaR<sub>0.2</sub><a href="#r23">[23]</a>）を用いる．これを最適化用の状態と視点のサンプルの上で最大化する．探索は焼きなまし法<a href="#r24">[24]</a>で行い，初期解を等間隔リングとして，1台のカメラを隣接する候補位置（方位±1〜2刻み，または高さの切り替え）に動かす操作を2000回繰り返す．温度は0.01から10<sup>−4</sup>まで指数的に下げ，最良解を出力する．実データでは候補が格子状でないため，未使用の任意の候補と入れ替える操作を用いる．</p>
+
+<h2>5　実験設定</h2>
+<p><b>実験の構成．</b>配置の結論が「カメラの並び方と客席の形（全周か前方か）」によるのか，「合成か実データか」によるのかを確かめるため，実験を2×2の組み合わせで構成した（表1）．合成シーンでは，全周型（円），前方型（同じ円の前方の半円，および一直線のカメラ列）を同じ被写体と動きで比べる．実データでは，全周から撮影したドーム（CMU Panoptic）と，前向きのカメラ列（Neural 3D Video）を使う．ただし実データの2つは，解像度・学習の設定・シーン数が合成シーンと異なり，要因を厳密に分離する設計ではない．合成シーンの各条件に対応する実データで傾向が保たれるかを確認するための実験として位置づける．また，実験4の主な結果である範囲外の視点については，実データでは確かめていない（前方型の実データの評価視点はカメラ列の範囲内にある）．</p>
+<div class="tcap"><b>表1</b>　実験の構成．</div>
+<table>
+<tr><th class="l"></th><th>全周型（客席が全周）</th><th>前方型（客席が片側）</th></tr>
+<tr><td class="l">合成シーン</td><td>実験1・2：半径4 mの円（6.1〜6.3節）</td><td>実験3：同じ円の前方180°（6.4節）<br>実験4：一直線のカメラ列（6.5節）</td></tr>
+<tr><td class="l">実データ</td><td>CMU Panoptic のドーム（6.10節）</td><td>Neural 3D Video の前向きのカメラ列（6.9節）</td></tr>
+</table>
+<figure><img src="figs/fig1_layouts.png" alt="配置の上面図">
+<figcaption><b>図1</b>　実験の配置（上面図）．候補位置は半径4 mの円上に24方位×2高さの48か所．左から，全周型の等間隔リング，最適化用の視点15か所で最適化した配置（方位165°〜270°にカメラのない区間ができる），密な48視点で最適化した配置（リングと同じになる），舞台型（客席は右半分）で最適化した配置．</figcaption></figure>
+<p><b>シーン．</b>Blender（Cycles）で，テクスチャ付きの人型モデル2体（円柱と球で構成し，チェッカー・ノイズ・波模様の手続き的テクスチャを持つ）を作成した．被写体は半径約1.3 mの範囲を動く．状態 θ は人物の位置・向き・腕の角度と2人目の有無（確率0.7）で，範囲内で一様にサンプルした．</p>
+<p><b>カメラと視聴範囲．</b>候補カメラは半径4 mの円周上に24方位×高さ2段（1.0 m，2.2 m）の48台（画角55°，320×320 px）である．視聴範囲は，全周型では半径3〜4.5 m・高さ0.8〜2.4 mの円環，舞台型では同じ円環のうち方位−90°〜90°の半分とし，その中から30視点をランダムに置いて評価用の正解画像を描画した．実験4（一直線）では，候補を客席側の直線 <i>x</i> = 4 m 上（<i>y</i> = −4〜4 m）に24位置×高さ2段の48台とし，すべて被写体の中心に向けた．状態と評価用の視点は実験3と同じ乱数で生成しており，実験3と完全に同一である．そのため，半円と一直線の違いを同じ状態・同じ視点で対にして比べられる．</p>
+<p><b>再構成．</b>状態ごとに3DGSを学習した（gsplat 1.5.2<a href="#r25">[25]</a>，5000反復，損失は L1 と SSIM の 0.8:0.2，標準の密度制御）．Structure-from-Motionは少数カメラでは不安定になるため，初期点は範囲内に一様ランダムに3万点置いた．各状態を独立に学習するため，時間方向で情報を共有する4DGSより厳しい条件である．</p>
+<p><b>評価．</b>主な指標は，被写体の領域（正解の前景マスクを9 px膨張）でのPSNR（以下，被写体PSNR）である．再検証では画像全体のPSNR，SSIM<a href="#r26">[26]</a>，LPIPS<a href="#r27">[27]</a>も用いた．<b>最適化に使う状態・視点と評価に使う状態・視点は必ず分けた</b>．実験2〜4では12または15の状態のうち8つを最適化用，残りを評価用とし，最適化用の視点には，評価用とは別のランダム15視点（実験1の貪欲法と実験2(a)）または視聴範囲内の候補位置（実験2(b)と実験3）を使った．計算にはRTX 3060 Ti 1枚を用い，学習1回あたりの所要時間は25〜35秒である．</p>
+<p><b>比較する配置．</b>等間隔リング（高さを交互に），ランダム（2〜3通りの平均），前方180°リング（舞台型での手設計，客席側の半円に等間隔），予測指標による貪欲法（1台ずつ追加）と焼きなまし法（4.2節）である．一直線（実験4）では，直線の全長に等間隔に並べる規則，中央の4 m（<i>y</i> = −2〜2 m）だけに等間隔に並べる規則，ランダム（各台数1通り），および <i>Q</i> の焼きなまし（2つの規則のうち目的関数の良い方を初期解とする）を比べた．焼きなましの最適化用の視点には，実験3と同じ前方180°の候補位置26か所を使った．</p>
+
+<h2>6　結果</h2>
+<h3>6.1　台数と画質の関係（実験1）</h3>
+<p>3つの手設計の状態（中央に1人，端に移動して2人目が登場，2人が近接して互いを隠す）で，台数を4〜24台に変えた（図2）．等間隔リングでは，被写体PSNRは4台の16.4 dBから8台の25.0 dB まで急激に向上し，その後は24台の28.7 dBまで緩やかに向上する．平均26 dBに必要な台数はリングで12台，ランダム配置で16台だった．</p>
+<figure class="half"><img src="figs/fig2_exp1.png" alt="実験1">
+<figcaption><b>図2</b>　実験1：台数と被写体PSNR（評価用の視点15か所×3状態の平均）．評価データで最適化した貪欲法（破線）は見かけ上すべての台数でリングを上回るが，評価データを除いて最適化すると（青）8台以上でリングを下回る．</figcaption></figure>
+
+<h3>6.2　少数の視点での最適化による過学習（実験1・2）</h3>
+<p>予測指標による貪欲法を，評価と同じ状態・視点で最適化すると，すべての台数でリングを上回った（12台で+1.4 dB）．しかし，評価に使わない状態と視点で最適化し直すと，リングを上回ったのは4台（+2.5 dB）と6台（+0.7 dB）だけで，8台以上では0.5〜0.9 dB下回った（図2）．下位10%の視点では差がさらに拡大した（12台で22.2 dB 対 23.9 dB）．</p>
+<p>この原因を調べるため，実験2では動き状態を12個に増やし（最適化用8，評価用は新しい4状態と実験1の3状態の計7），各条件を3回ずつ学習した．同じ条件での学習のばらつきは標準偏差0.10 dBで，上記の差はばらつきより十分大きい．焼きなまし法を最適化用のランダム15視点で最適化すると，8台で平均1.01 dB低下した（7状態中6状態で劣る，Wilcoxon符号順位検定 <i>p</i> = 0.031，図3）．このとき，どの台数でも方位165°〜270°に105°のカメラのない区間ができていた（図1）．最適化用の15視点はこの区間の内側にほとんどなく，評価用の視点（方位184°，185°，202°）はちょうどそこにあった．つまり，指標そのものではなく，<b>視聴範囲を少数のサンプルで代表させたこと</b>が過学習の原因である．</p>
+
+<h3>6.3　全周型では等間隔リングがほぼ最適（実験2）</h3>
+<p>最適化用の視点を，視聴範囲内にある48の候補位置（等間隔）に置き換えると，焼きなまし法の目的関数はリングからほとんど改善せず（例：8台で0.431→0.431），得られた配置は方位の間隔がリングと同じになった（最大間隔は6，8，12台でそれぞれ60°，45°，30°）．画質の差も6台 −0.05±0.38 dB，8台 +0.02±0.03 dB，12台 0.00±0.02 dB で，有意差はなかった（図3）．視聴範囲が全周で被写体の動きも一様なこの条件では，<b>等間隔リングがすでにほぼ最適</b>であり，配置を工夫しても必要台数は減少しない．</p>
+<figure class="half"><img src="figs/fig3_exp2.png" alt="実験2">
+<figcaption><b>図3</b>　実験2：焼きなまし配置とリングの画質差（評価用7状態×3シードの平均，ひげは状態間の標準誤差）．少数の視点で最適化すると8台で1.0 dB劣化するが，密な視点で最適化すると差は消える．</figcaption></figure>
+
+<h3>6.4　舞台型における客席側への配置による台数の削減（実験3）</h3>
+<p>客席が片側180°に限られる舞台型では結果が大きく変わった（図4，表2）．全周リングから始めた焼きなまし法は，<i>Q</i> の最悪側を上げるために全カメラを客席側へ移した（4，6，8台では全台，12台では12台中11台）．全周リングを初期解とした焼きなましが，前方180°リングを初期解とした場合と同じかそれ以上の目的関数値に達し，実験で用いた配置と同一の配置を出力した．すなわち，人が「客席側に寄せる」と指示しなくても，この配置は指標から自動的に得られる．</p>
+<p>画質は，全周リングに対して4台で+2.89 dB，8台で+2.21 dB，12台で+1.62 dB高く，評価用7状態のすべてで上回った．平均26 dBに必要な台数は，試した台数（4・6・8・12台）の中では，全周リングの12台に対し8台で済んだ（9〜11台は試していないため，33%は削減の上限である）．ただし，手設計の前方180°リングも8台で26 dBに達しており（26.21 dB，表2），この削減はカメラを客席側に集めたことによるもので，<i>Q</i> の最適化そのものによるものではない．前方180°リングとの差は小さく，4台では+1.20 dB（7状態中6，<i>p</i> = 0.031），8台では+0.38 dB（7状態すべて）と上回ったが，6台では−0.26 dB（7状態中3で上回る，<i>p</i> = 0.69），12台では−0.49 dB（7状態すべてで下回る）だった．客席側に均等に並べるという単純な規則に対して，<i>Q</i> の最適化は一貫した改善を示さず，台数が多い場合にはその配置をわずかに崩す結果となった．<i>Q</i> の最適化の利点は，この規則を前もって知らなくても，同等の配置に指標から到達できる点にとどまる．</p>
+<figure class="half"><img src="figs/fig4_exp3.png" alt="実験3">
+<figcaption><b>図4</b>　実験3（舞台型）：台数と被写体PSNR（評価用7状態×客席側30視点の平均）．指標で最適化した配置（青）と手設計の前方リング（黒）は，全周リング（灰）より少ない台数で同じ画質に達する．</figcaption></figure>
+<div class="tcap"><b>表2</b>　実験3の被写体PSNR [dB]（平均／下位10%）．評価用7状態×30視点．</div>
+<table>
+<tr><th class="l">配置</th><th>4台</th><th>6台</th><th>8台</th><th>12台</th></tr>
+<tr><td class="l">全周リング</td><td>17.40 / 13.71</td><td>21.60 / 18.72</td><td>24.39 / 21.14</td><td>26.21 / 22.81</td></tr>
+<tr><td class="l">前方180°リング（手設計）</td><td>19.09 / 16.09</td><td class="best">23.79 / 20.32</td><td>26.21 / 22.86</td><td class="best">28.32 / 24.77</td></tr>
+<tr><td class="l">提案：<i>Q</i> の焼きなまし</td><td class="best">20.29 / 16.71</td><td>23.52 / 19.43</td><td class="best">26.59 / 22.98</td><td>27.83 / 24.24</td></tr>
+</table>
+
+<h3>6.5　一直線のカメラ列：直線が見込む範囲外の視点の限界（実験4）</h3>
+<p>実験3と同じ舞台型の客席（前方180°）に対し，候補を客席側の直線上に並べた（図5，表3）．状態と評価用の視点が実験3と同じなので，前方の半円との差は状態ごとに対をとって比べられる．以下，差は評価用7状態の平均±標準誤差である．</p>
+<p><b>全体では半円より大きく劣る．</b>一直線に等間隔に並べた配置は，同じ台数の前方の半円より4台で0.96±0.27 dB，8台で4.34±0.28 dB，12台で5.80±0.16 dB低く（いずれも7状態すべてで下回る），12台でも22.51 dBで26 dBに届かなかった．8台と12台では，全周リング（実験3の客席に対して評価）よりも低い．</p>
+<p><b>差は客席の位置によって異なる．</b>評価用30視点のうち，直線が被写体の中心から見込む範囲（方位±45°）の内側にある15視点だけで見ると，一直線の等間隔は4〜8台では前方の半円と同等以上だった（4台で+2.31 dB，6台で+1.30 dB，8台で+0.05±0.24 dB）が，12台では−0.84 dB下回った．8台で26.23 dBとなり，半円と同じ8台で26 dBに達した．一方，外側（方位45°〜90°）の15視点では，8台で17.52 dB（半円より8.73 dB低い），12台でも17.88 dBにとどまった．これは，真横に近い視点の方向から撮影するカメラが存在しないためである．4台から6台では+1.5 dB向上したが，6台以上では17.1〜17.9 dBでほぼ頭打ちになり，並べ方を変えても改善しなかった（外側の視点で等間隔を有意に上回った配置はない）．</p>
+<p><b>一直線の中では等間隔が最良．</b>中央の4 mだけに並べる規則は，内側の視点では等間隔とほぼ同じ（−0.87〜+0.20 dB）だが，外側の視点で2.9〜3.6 dB劣り，全体で1.4〜2.2 dB低かった．ランダムな配置は台数によって大きくばらつき，6台ではカメラが片端に寄って全体で6.68 dB低かった．</p>
+<p><b><i>Q</i> の最悪側の最適化は失敗した．</b><i>Q</i> の焼きなましは，すべての台数・状態で等間隔を下回った（全体で−1.13〜−3.26 dB）．最適化した配置はカメラを直線の両端に集めていた（図5）．目的関数が <i>q</i> の下位20%（CVaR）なので，最も条件の悪い外側の視点にわずかでも近づこうとしたためである．その結果，外側の視点の画質はほとんど改善せず（−0.15〜−0.78 dB），内側の視点が2.1〜5.8 dB下がった．原因を確かめるため，次の3通りで最適化し直した（結果を見た後に加えた診断である）．(a) 遠いカメラを割り引く距離の項を加えた <i>Q</i><sub>res</sub>（各カメラの角度の項に min(1, ‖<i>v</i>−<i>x</i>‖/‖<i>c</i>−<i>x</i>‖) を掛けてから最良のカメラを取る．<i>v</i> は視点，<i>c</i> はカメラ，<i>x</i> は表面点）でも最悪側を最大化すると，等間隔より1.58〜3.28 dB低かった．(b) 最悪側ではなく <i>q</i> の平均を最大化すると，差は−0.08〜−1.39 dBに縮んだが，上回ることはなかった．(c) 最適化用の視点を直線が見込む範囲（方位±45°の14か所）に限って最悪側を最大化すると，内側の視点での等間隔との差は−0.27〜+0.15 dBで，画質は等間隔とほぼ同じだった．つまり，失敗の原因は指標の距離の扱いではなく，カメラで覆えない視点を最悪側の目的に含めたことにある．</p>
+<p><i>Q</i> と被写体PSNRの順位相関は0.815（台数のみ0.792），同じ台数の配置の組156組での正答率は0.81で，<i>Q</i> は配置の良否の順位付けには使用できるが，最悪側を最適化する目的関数に，カメラで覆えない視点を含めてはならない．一直線のカメラ列では，並べ方より先に，<b>直線の長さを客席の広がりに合わせる</b>（直線が客席全体を見込む）ことが必要である．今回の条件（直線8 m，見込む範囲±45°）では，範囲内の視点については等間隔に並べるだけで前方の半円と同じ8台で26 dBに達した．客席に合わせて直線を延ばした場合は試していない．</p>
+<figure><img src="figs/fig8_line.png" alt="一直線のカメラ列">
+<figcaption><b>図5</b>　実験4（一直線のカメラ列）．左2つ：8台の配置の上面図（等間隔と，<i>Q</i> の最悪側で最適化した配置．点線は直線が被写体の中心から見込む範囲±45°）．右2つ：台数と被写体PSNR（評価用7状態の平均）．全30視点（左）と，直線が見込む範囲内の15視点（右）．破線は同じ状態・視点での前方の半円（実験3），点線は診断(c)（最適化用の視点を±45°に限った <i>Q</i>）．</figcaption></figure>
+<div class="tcap"><b>表3</b>　実験4の被写体PSNR [dB]（全30視点／範囲内15視点／範囲外15視点の平均）．評価用7状態．太字は全30視点の平均が最も高い配置（範囲内15視点では，12台のとき診断(c)とランダムが等間隔をわずかに上回る）．診断の行は結果を見た後に加えたもの．</div>
+<table>
+<tr><th class="l">配置</th><th>4台</th><th>6台</th><th>8台</th><th>12台</th></tr>
+<tr><td class="l">一直線：等間隔</td><td class="best">18.13 / 20.72 / 15.54</td><td class="best">20.70 / 24.34 / 17.06</td><td class="best">21.87 / 26.23 / 17.52</td><td class="best">22.51 / 27.15 / 17.88</td></tr>
+<tr><td class="l">一直線：中央4 mに等間隔</td><td>16.77 / 20.92 / 12.62</td><td>18.65 / 23.85 / 13.45</td><td>19.72 / 25.35 / 14.09</td><td>20.62 / 26.58 / 14.65</td></tr>
+<tr><td class="l">一直線：ランダム</td><td>16.75 / 19.24 / 14.26</td><td>14.02 / 15.27 / 12.78</td><td>20.14 / 25.56 / 14.72</td><td>22.20 / 27.19 / 17.22</td></tr>
+<tr><td class="l">一直線：<i>Q</i> の最悪側で最適化</td><td>15.99 / 16.69 / 15.30</td><td>17.44 / 18.59 / 16.28</td><td>18.90 / 20.87 / 16.94</td><td>21.39 / 25.05 / 17.72</td></tr>
+<tr><td class="l">診断(a)：<i>Q</i><sub>res</sub> の最悪側</td><td>15.81 / 16.39 / 15.22</td><td>17.42 / 18.60 / 16.24</td><td>19.48 / 22.00 / 16.96</td><td>20.93 / 24.23 / 17.63</td></tr>
+<tr><td class="l">診断(b)：<i>Q</i> の平均</td><td>17.83 / 20.19 / 15.47</td><td>19.32 / 22.20 / 16.43</td><td>21.37 / 25.52 / 17.22</td><td>22.43 / 27.18 / 17.68</td></tr>
+<tr><td class="l">診断(c)：範囲内の視点で最悪側</td><td>17.78 / 20.87 / 14.68</td><td>20.36 / 24.42 / 16.29</td><td>21.65 / 25.95 / 17.35</td><td>22.49 / 27.21 / 17.77</td></tr>
+<tr><td class="l">参考：前方の半円（実験3）</td><td>19.09 / 18.41 / 19.78</td><td>23.79 / 23.04 / 24.54</td><td>26.21 / 26.18 / 26.25</td><td>28.32 / 27.99 / 28.64</td></tr>
+</table>
+
+<h3>6.6　予測指標の妥当性と他の指標との比較</h3>
+<p>実験1〜3の合成シーンでの全363回の再構成について，<i>Q</i> と被写体PSNRの順位相関（Spearman）は0.912だった（図6左）．比較として，台数そのものは0.851，「1台以上に見えている点の割合」は0.707，「2台以上に見えている点の割合」は0.853，平均角度差は0.889だった．ただし実験2は同じ条件を3つのシードで学習しているため，363回には同じ配置の繰り返しが含まれる．シードを平均した（実験，状態，配置）の219単位（実験1の72，実験2の63，実験3の84．評価データを除いて最適化した実験1の貪欲法18回は含めない）で求め直すと，<i>Q</i> は0.923，台数のみは0.868だった（表4）．</p>
+<p>より難しいのは，<b>同じ台数で配置の良し悪しを見分ける</b>ことである．上の219単位から，同じ実験・同じ状態・同じ台数の異なる2配置の組をすべて作り，画質の差が0.2 dB未満の組（学習のばらつきの2倍未満）を除いた212組で，指標の大小と画質の大小が一致した割合を求めた（指標が同値の組は0.5と数える）．95%区間は，実験ごとに状態を復元抽出するブートストラップ（2000回）で求めた．同じカメラ集合どうしの組は，いずれも差が0.2 dB未満で除かれている．一致した割合は，<i>Q</i> で0.882 [0.852, 0.910]，平均角度差のみで0.873 [0.841, 0.901]，「客席の弧の上で均等に並ぶほど良い」とする単純な規則（客席の弧の中での最大の方位の空き，符号反転）で0.663 [0.630, 0.690]，2台以上の被覆率で0.531，台数のみでは定義上0.5だった（図6右，表4）．<i>Q</i> は台数や被覆率，単純な規則よりも明確に優れているが，平均角度差だけでもほぼ同じ精度が得られる．また実験別に見ると，実験1と実験3では0.939と0.949だが，差の小さい配置どうしを比べる実験2（全周型）では0.583にとどまる．2台以上の拘束の項を除くと，正答率は0.896とほぼ同じで，全体の相関は0.879に下がった．この項は主に台数による違い（全体の相関）に寄与している．σ を15°，20°，30°と変えても，全363回での順位相関は0.896，0.912，0.920とほぼ変わらなかった．</p>
+<figure><img src="figs/fig5_proxy.png" alt="予測指標">
+<figcaption><b>図6</b>　左：予測指標 <i>Q</i> と被写体PSNR（合成シーンの全363回）．右：同じ台数での配置の組について，指標の大小と画質の大小が一致した割合（シードを平均した219単位から作った212組，ひげは状態のブートストラップによる95%区間）．点線は偶然の水準．</figcaption></figure>
+<div class="tcap"><b>表4</b>　学習不要の指標と被写体PSNRの対応（シードを平均した219単位）．正答率の括弧内は95%区間．</div>
+<table>
+<tr><th class="l">指標</th><th>全体の順位相関</th><th>同じ台数での順位の正答率（212組）</th></tr>
+<tr><td class="l">台数のみ</td><td>0.868</td><td>0.500</td></tr>
+<tr><td class="l">規則：客席の弧の上で均等（最大の方位の空き，符号反転）</td><td>0.602</td><td>0.663 [0.630, 0.690]</td></tr>
+<tr><td class="l">被覆率（2台以上）</td><td>0.858</td><td>0.531 [0.435, 0.622]</td></tr>
+<tr><td class="l">平均角度差（符号反転）</td><td>0.902</td><td>0.873 [0.841, 0.901]</td></tr>
+<tr><td class="l"><i>Q</i>（2台条件なし，σ = 20°）</td><td>0.879</td><td class="best">0.896 [0.867, 0.922]</td></tr>
+<tr><td class="l"><i>Q</i>（提案，σ = 20°）</td><td class="best">0.923</td><td>0.882 [0.852, 0.910]</td></tr>
+</table>
+
+<h3>6.7　予測指標による最小台数の予測</h3>
+<p><i>Q</i> から PSNR への対応を2次式で校正し，別の条件の最小台数を学習なしで予測した．全周型（実験1・2）で校正して舞台型（実験3）を予測すると，各配置・台数の平均PSNRの誤差は0.66 dB，目標22〜27 dBでの最小台数は15件中11件で正解と一致し，外れた4件はすべて台数の刻みで1段だった（表5）．逆に舞台型で校正して全周型を予測すると，誤差0.83 dB，30件中19件が一致し，外れた11件はすべて台数を多めに見積もる側（安全側）だった．なお，乱数シードを平均した（状態，配置）単位で集計し直し，設計ツールの検証用の配置を除くと，一致は15件中10件と25件中16件で，台数だけの曲線（4件と10件）を上回った．台数の見積もりには使用できるが，配置の細かな比較に用いるには精度が不十分である．</p>
+<div class="tcap"><b>表5</b>　全周型で校正した <i>Q</i> による，舞台型での最小台数の予測（正解／予測）．</div>
+<table>
+<tr><th class="l">目標（平均）</th><th>全周リング</th><th>前方180°リング</th><th>提案</th></tr>
+<tr><td class="l">22 dB</td><td>8 / 8</td><td>6 / 6</td><td>6 / 4</td></tr>
+<tr><td class="l">24 dB</td><td>8 / 8</td><td>8 / 6</td><td>8 / 6</td></tr>
+<tr><td class="l">25 dB</td><td>12 / 12</td><td>8 / 8</td><td>8 / 8</td></tr>
+<tr><td class="l">26 dB</td><td>12 / 12</td><td>8 / 8</td><td>8 / 8</td></tr>
+<tr><td class="l">27 dB</td><td>12台でも未達 / 未達</td><td>12 / 12</td><td>12 / 8</td></tr>
+</table>
+
+<h3>6.8　再検証：学習の長さ・乱数・評価指標</h3>
+<p>結論が学習の設定や指標の選び方に依存していないかを確かめた．<b>乱数</b>：実験2で同じ条件を3つのシードで学習したときの被写体PSNRの標準偏差は0.10 dBで，本文で議論した差（0.4 dB以上）はこれより十分大きい．<b>学習の長さ</b>：舞台型の2状態（実験3の評価用）について，全周リング・前方180°リング・提案の4台と8台の配置を，5000反復と3倍の15000反復で学習し直した（24回，表6）．反復を3倍にしても被写体PSNRの変化は平均−0.11 dB，最大0.36 dBで，5000反復で学習はほぼ収束している．提案の全周リングに対する改善は5000反復で+1.41〜+2.67 dB，15000反復で+1.54〜+2.69 dBと変わらなかった．順位が入れ替わったのは，もともと差が0.3 dB未満の提案と前方180°リングの組（4組中1組）だけだった．<b>評価指標</b>：画像全体のPSNR，SSIM，LPIPSでも，提案と前方リングが全周リングを上回るという結論は8組すべてで同じだった．ただし背景が単色のため画像全体の指標は差が縮み（LPIPSは0.005〜0.07），被写体の領域での評価が必要である．</p>
+<div class="tcap"><b>表6</b>　学習反復数による違い（舞台型，被写体PSNR [dB]，5000反復 → 15000反復）．</div>
+<table>
+<tr><th class="l">状態・台数</th><th>全周リング</th><th>前方180°リング</th><th>提案</th></tr>
+<tr><td class="l">状態A・4台</td><td>18.17 → 18.26</td><td>20.48 → 20.21</td><td>20.26 → 20.16</td></tr>
+<tr><td class="l">状態A・8台</td><td>25.72 → 25.40</td><td>27.19 → 26.83</td><td>27.13 → 26.96</td></tr>
+<tr><td class="l">状態B・4台</td><td>17.12 → 17.08</td><td>17.66 → 17.54</td><td>18.77 → 18.61</td></tr>
+<tr><td class="l">状態B・8台</td><td>22.31 → 22.31</td><td>24.08 → 24.19</td><td>24.97 → 25.00</td></tr>
+</table>
+
+<h3>6.9　実データ（前方型）：Neural 3D Video</h3>
+<p><b>設定．</b>実カメラの映像で同じ傾向が見られるかを，Neural 3D Video<a href="#r28">[28]</a>の cook_spinach（21台の前向きカメラで撮影した室内の調理シーン，CC BY-NC 4.0）で確かめた．撮影済みのカメラのうち5台を評価用の視点とし，残り16台を候補位置として，その中から4〜12台を選んで1フレーム（150フレーム目，676×507 px）を10000反復で学習した．比較したのは，候補を端から等間隔に選ぶ配置，中央に集めた配置，ランダム3通り，および候補16か所を視点のサンプルとして <i>Q</i> を焼きなまし法で最適化した配置である．<i>Q</i> の計算に使う表面点と可視性は，16台すべてで学習した再構成から求めた．</p>
+<p><b>実データ特有の注意点．</b>合成シーンと同じく範囲内にランダムな初期点を置くと，16台すべてを使っても18.8 dBにとどまった．そこで，(1) 既知のカメラ姿勢のもとで選んだカメラの組の間だけで特徴点を対応付けて三角測量した点を初期値とし（使わないカメラの情報は使わない），(2) カメラの手前に生じる浮遊物を除去した．これで16台の画質は25.0 dB（SSIM 0.80，LPIPS 0.35）になった．なお，三角測量した点が少ない配置にランダムな点を補うと，それが浮遊物になって再構成が破綻した（8台の等間隔配置で17.8 dB→補わない場合24.4 dB）．少数カメラの実データでは，初期化の方法が配置の違いより大きな差を生みうる．</p>
+<p><b>結果．</b>学習の乱数によるばらつきは標準偏差0.32 dBだった（6〜12台の全配置を2シードで学習）．6台以上ではすべての配置が再構成でき，6台では等間隔の配置が24.0 dBで最も良く，ランダム（平均22.5 dB），中央に集めた配置（22.1 dB），<i>Q</i> の最適化（21.4 dB）を上回った（図7）．8台でも等間隔が最も良く（24.3 dB），12台では配置による差は1 dB程度に縮まり，ランダム（3通りの平均25.07 dB）が等間隔（24.50 dB）より良かった．4台では中央に集めた配置（20.4 dB）が最も良く，等間隔（17.0 dB）は隣り合うカメラの間隔が広すぎて対応点がほとんど得られず，破綻した．<i>Q</i> を評価用視点で計算すると，同じ台数の6配置（2シードの配置はシードを平均）の中での順位相関は4，6，8，12台でそれぞれ0.89，0.60，0.83，0.26，全配置では0.93だった．ただし台数のみでも全配置の順位相関は0.93で，実データでは <i>Q</i> による台数を超えた上積みは見られなかった．</p>
+<p>6〜8台での実データの結果は，合成シーンの結論と整合する．評価用の視点は候補カメラの並びの間に散らばっているため，候補位置の並び全体が視聴範囲にあたり，その範囲を均等に覆う等間隔の配置が良い（6.3節の全周型と同様）．一方，<i>Q</i> の最適化は評価用の視点では等間隔より劣った．評価用視点で計算した <i>Q</i> では，6台の等間隔の配置（0.850）が最適化した配置（0.799）より高いことから，候補位置16か所という少数の視点サンプルに合わせ込んだこと（6.2節の過学習と同様）が一因と考えられるが，密な視点で最適化する対照実験は行っておらず，この原因は検証していない．また4台と12台では等間隔の配置は最良ではなく，この傾向は1シーン・1フレームの6〜8台に限った結果である．加えて，カメラがごく少ないときは，隣り合うカメラが十分重なって対応点が取れることが，視聴方向を覆うことより優先される．この条件は <i>Q</i> に含まれておらず，今後の課題である．なお，この実データの評価用の視点は前向きのカメラの並びの間，つまり並びが見込む範囲の内側にある．等間隔が最良という結果は，実験4の範囲内の視点での結果（6.5節）と整合する．</p>
+<figure><img src="figs/fig6_real.png" alt="実データ">
+<figcaption><b>図7</b>　実データ（Neural 3D Video，cook_spinach）での台数と画質（評価用5視点の平均，6〜12台は2シードの平均）．左：PSNR，右：LPIPS．点線は候補16台すべてを使った場合．</figcaption></figure>
+
+<h3>6.10　実データ（全周型）：CMU Panoptic</h3>
+<p><b>設定．</b>全周から撮影した実データとして，CMU Panoptic Studio<a href="#r30">[30,31]</a>の公開シーケンス（<code>171204_<wbr>pose1_<wbr>sample</code>，1人，非商用の研究利用に限る）を用いた．ドームのHDカメラ31台は中心から1.8〜2.8 m，高さ0.7〜3.4 mにある．視線方向の最遠点サンプリングで選んだ7台を評価用の視点とし，残り24台を候補とした．101フレームから等間隔に8状態を取り，4状態を探索に，4状態を評価に使った．画像は歪みを補正して480×270 pxとし，公開されている3D骨格から投影したマスクで人物を切り抜いた．画像全体を再構成すると，24台すべてを使っても，何もないドームの壁から生じた浮遊物が人物を覆って失敗したためである．<i>Q</i> の表面点も同じ骨格から作るので，6.9節と違い，全カメラによる再構成の情報は指標に入らない．候補が不規則に並ぶため，焼きなましは未使用の候補と入れ替える操作で行い，最適化用の視点には仮想の48か所を使った．学習は7000反復で，選んだカメラの組だけから三角測量した骨格付近の点と，人物の周りの2万点のランダムな点を初期点とした．比べたのは，胸の高さのリング（等間隔の各方位に最も近い候補を，高さ1.5 m付近を優先して選ぶ）を2通りの回転，視線方向の最遠点による分散配置，ランダム2通り，<i>Q</i> の焼きなましで，学習の乱数シードは1つ，計96回である．</p>
+<p><b>結果．</b>表7に示す．マスクの縁に背景が細く残るため，画質の絶対値は合成シーンより低い（15〜19 dB）．<i>Q</i> で最適化した配置は，評価用の（状態，台数）16組のうち，胸の高さのリングを12組で上回り（平均+0.51±0.17 dB，平均±標準誤差），回したリングを13組（+0.52±0.12 dB），視線方向の分散配置を14組（+0.64±0.11 dB）で上回った．ただし，3つの規則のうち結果を<b>見てから</b>選んだ最良のものに対しては+0.15±0.11 dB（16組中9組）にとどまった．候補が不規則なドームでは「等間隔のリング」を厳密には作れず，回転の取り方だけで最大1.35 dB（6台）変わる．<i>Q</i> と被写体PSNRの順位相関は0.88で，台数のみ（0.91）を上回らなかった．同じ台数の配置の組のうちPSNRの差が0.2 dB以上の188組での正答率は0.70だった（0.2 dBは合成シーンのシード間のばらつきから決めた値で，このデータのシードは1つである）．</p>
+<p>全周型の合成シーン（6.3節，密な視点）では最適化はリングに収束し差がなかったが，候補が不規則なこの実データでは，<i>Q</i> の最適化は事前に決めたどの規則にも平均0.5〜0.6 dB勝った．一方，結果を見て選んだ最良の規則とはほぼ同じだった．<i>Q</i> の利点は，規則の作り方が一意に定まらない不規則な候補において，不適切な規則を選ぶ危険を避けられる点にある．</p>
+<div class="tcap"><b>表7</b>　CMU Panoptic での被写体PSNR [dB]（平均／下位10%）．評価用4状態×7視点．</div>
+<table>
+<tr><th class="l">配置</th><th>4台</th><th>6台</th><th>8台</th><th>12台</th></tr>
+<tr><td class="l">胸の高さのリング</td><td>15.49 / 14.11</td><td>15.90 / 13.68</td><td>17.52 / 15.49</td><td>18.79 / 16.63</td></tr>
+<tr><td class="l">回したリング</td><td>14.71 / 12.97</td><td class="best">17.25 / 15.51</td><td>17.24 / 15.42</td><td>18.45 / 15.94</td></tr>
+<tr><td class="l">視線方向の分散配置</td><td>15.30 / 13.80</td><td>16.36 / 14.59</td><td>17.21 / 15.09</td><td>18.33 / 16.66</td></tr>
+<tr><td class="l">ランダム（2通りの平均）</td><td>15.44 / 14.30</td><td>16.41 / 14.62</td><td>17.02 / 15.08</td><td>18.14 / 16.78</td></tr>
+<tr><td class="l"><i>Q</i> の焼きなまし</td><td class="best">15.62 / 14.48</td><td>17.21 / 15.16</td><td class="best">18.10 / 15.21</td><td class="best">18.81 / 16.06</td></tr>
+</table>
+
+<h3>6.11　配置設計ツールと，新しい動き状態での検証</h3>
+<p>以上を実際の会場設計に使えるよう，学習もレンダリングも行わずに台数と配置を出力するツールを作成した（planner.py）．入力は客席の角度範囲と向き，人が動く範囲の半径，最大人数，カメラを置く円の半径と高さ，目標PSNRである．人を半径0.2 m・高さ1.7 mの円柱で近似して範囲内にランダムに置き，表面点の可視性（画角，裏面，他の人による遮蔽）を解析的に計算して <i>Q</i> を求める．客席は角度方向に等間隔の密な格子で代表させる（6.2節の過学習を避けるため）．<i>Q</i> からPSNRへの対応は実験1〜3の60配置で校正した2次式に，客席の角度の項 <i>d</i>(1 − 角度/360°) を加えたものである（角度の項は，下の検証の結果を見た後に加えた）．台数を2台から増やし，「全周リング」「客席側に等間隔」「<i>Q</i> の焼きなまし」の3通りで目標に届く最小台数を求める．計算はCPUのみで，舞台型で約1.5分，全周型で約8分だった．</p>
+<p><b>検証．</b>校正にも配置探索にも使っていない新しい動き状態を，舞台型・全周型それぞれ6つ描画し直し，ツールが出した配置（5〜12台，計18配置）を実際に学習して予測と比べた（図8）．事前に決めていた2次式の校正（角度の項なし）では，予測は15配置すべてで楽観的で，誤差は平均1.11 dB（予測と実測の順位相関0.861）だった．この結果を見た後に角度の項を加えて校正し直すと，誤差は18配置で平均0.66 dB（楽観側に+0.43 dB，順位相関0.761），旧モデルと同じ15配置では平均0.63 dBになった（残る3配置は角度の項を加えた後のツールが推奨した配置と全周リング12台で，旧モデルの予測はない）．したがって0.66 dBは検証データに合わせた事後の値であり，独立な検証の値ではない．また角度の項は2つの角度（180°と360°）だけから決めたもので，他の角度では内挿になる．舞台型では予測と実測がよく一致し（誤差は平均0.4 dB），推奨された「客席側に等間隔の9台」は6状態すべてで26 dBを満たした（26.2〜26.7 dB，平均26.5 dB）．ただし実測では等間隔の8台で26.07 dBと足りており，1台多い見積もりであった．一方，全周型では予測が0.8〜1.4 dB楽観的で，推奨の10台は25.5 dBにとどまり，実際に26 dBに届いたのは12台だった．</p>
+<p><b>台数の誤差が大きくなる理由．</b>26 dB付近では台数を1台増やしたときのPSNRの伸びが小さい（全周リングの10→11→12台で+0.37，+0.12 dB，図8右）．このため，0.5 dB程度の予測誤差でも必要台数は1〜2台ずれる．また，動き状態ごとのPSNRのばらつき（標準偏差0.2〜0.8 dB）も同程度で，どの動きを想定するかで必要台数が変わる．実用上は，ツールの台数を下限の目安とし，目標に0.5〜1 dBの余裕（--margin）を持たせることが望ましい．</p>
+<p><b>推奨の規則．</b>指標で最適化した配置は，台数が少ないとき（舞台型の5〜7台）には客席側に等間隔の配置より0.2〜0.5 dB良かったが，8台では「等間隔の8台」の26.07 dBに対して25.49 dBと劣った（実験3の12台と同じ傾向）．そこでツールは，最適化した配置が等間隔より2台以上少なくて済む場合にだけそれを推奨し，それ以外は客席側に等間隔の配置を推奨する．この規則も角度の項と同じく上の検証結果を見て決めたものであり，独立な検証は今後の課題である．</p>
+<figure><img src="figs/fig7_planner.png" alt="配置設計ツールの検証">
+<figcaption><b>図8</b>　配置設計ツールの予測（破線）と，校正に使っていない新しい6状態で学習した実測（実線，ひげは状態間の標準誤差）．左：舞台型，右：全周型．点線は目標の26 dB．</figcaption></figure>
+
+<h2>7　考察と限界</h2>
+<p><b>配置の最適化が効く条件．</b>本研究の結果は，配置の工夫で台数を減らせるかどうかが，視聴範囲と動きの<b>非対称性</b>で決まることを示している．全周から見られ，被写体が一様に動く条件では等間隔リングがほぼ最適で，最適化の余地はない．客席が片側だけ，といった非対称な条件では，カメラを見られる側に集めることで，試した台数の中で12台が8台に減った．この非対称性への対応は，人が手で規則を作らなくても予測指標の最悪側の最大化から自動的に得られた．ただし，同じ台数の削減は客席側に等間隔に並べる単純な規則でも得られ，<i>Q</i> の最適化はこの規則を一貫しては上回らなかった（6.4節）．台数の削減をもたらしたのは「どこにカメラを集めるか」であり，指標による細かな最適化の効果は台数によって正にも負にもなった．カメラを一直線にしか置けない場合（実験4）は，問題は並べ方よりも範囲であり，直線が見込む範囲外の視点では十分な画質が得られない．実データでは，前方型（Neural 3D Video）で範囲を均等に覆う配置が最良で，合成シーンの対応する条件と整合した．全周型（CMU Panoptic）では候補が不規則で規則の作り方が一意に決まらず，<i>Q</i> の最適化は事前に決めた規則を0.5〜0.6 dB上回ったが，結果を見て選んだ最良の規則とはほぼ同じだった（実データはそれぞれ1シーンである）．</p>
+<p><b>実用上の指針．</b>以上の結果から，会場設計の手順は次のようにまとめられる．(1) 客席が全周にあり動きが一様なら，等間隔リングを使い，台数だけを決める．(2) 客席が片側に偏るなら，カメラを客席側の範囲に等間隔に並べる．ステージ前の壁のように一直線にしか置けないなら，直線の長さを客席の広がりに合わせ（直線が客席全体を見込むように），その上で等間隔に並べる．客席が直線の見込む範囲より広いなら，直線を延ばすか，両端を客席側に回り込ませる（半円に近づける）．ただし本研究で試した直線は1通りで，延ばした直線や回り込ませた配置は検証していない．台数が少ない（客席180°に4〜7台）ときは <i>Q</i> の最適化で改善する場合がある（実験3と6.11節で−0.3〜+1.2 dB）が，一貫しないため，等間隔を基本とする．(3) 台数は設計ツールで見積もり，目標付近では1台あたりの伸びが小さいことを踏まえて0.5〜1 dBの余裕を見る．(4) 実カメラではカメラ同士の重なりを確保し，選んだカメラの対応点から初期化する．</p>
+<p><b>評価の落とし穴．</b>少数のサンプル視点で配置を最適化して，同じ視点で評価すると，実際には劣る配置が優れて見える（6.2節）．配置最適化の研究では，視聴範囲を密に，あるいは積分として評価し，評価用の視点・状態を最適化から分けるべきである．また，最悪側を最適化するときは，候補のカメラで覆えない視点を目的から除く必要がある（6.5節）．</p>
+<p><b>限界．</b>(1) 合成シーンは単純な形状・拡散反射・背景なしで，解像度も320 pxと低い．(2) 再構成は状態ごとの3DGSで，時間方向に情報を共有する4DGSや，学習なしで再構成する手法<a href="#r5">[5,7]</a>では台数と画質の関係が異なる可能性がある．(3) 予測指標の同じ台数での配置の比較の正答率は0.88だが，平均角度差だけでもほぼ同じ（0.87）で，差の小さい配置どうしを比べる全周型（実験2）では0.58にとどまる．<i>Q</i> には距離・解像度・テクスチャの細かさの項がない．別に行った，候補の距離が異なる広い構成での実験（252回）では，<i>Q</i> は6条件すべてで最も遠いリングを選び，最適化した配置は4 mのリングより1.30〜1.91 dB低かった．距離の異なる候補を比べるとき（設計ツールの <code>--cam-r</code> を変えるとき）は <i>Q</i><sub>res</sub> を使う必要がある．(4) 帯域・遅延の制約は台数の上限として扱い，実測していない．(5) 実データは，前方型が1シーン・1フレームで，<i>Q</i> の計算に使った形状は16台すべての再構成から得たものである．全周型は1人・評価4状態で，学習の乱数シードが1つであり，マスクの縁に残る背景のため画質の絶対値が低い．(6) 設計ツールの人物モデルは円柱で，予測は全周型で0.8〜1.4 dB楽観的だった．角度の項は2つの角度だけから，しかも検証結果を見た後に決めており（事前の校正での誤差は平均1.11 dB），推奨の規則も検証結果を見て決めた．(7) 一直線の実験は直線の長さを1通り（8 m，見込む範囲±45°）しか試しておらず，診断(a)〜(c)は結果を見た後に加えたものである．(8) 実機のカメラでの検証は今後の課題である．</p>
+
+<h2>8　まとめ</h2>
+<p>動的シーンをGaussian Splattingでライブ配信するための最小カメラ台数と配置を，動きの分布と視聴範囲にわたる画質の下位分位点の制約として定式化し，学習不要の予測指標 <i>Q</i> を用いて検討した．<i>Q</i> は再構成画質と順位相関0.91で対応して台数の見積もりに使え，同じ台数の配置の優劣も212組の88%で正しく判定したが，平均角度差だけでもほぼ同じ精度だった．非対称な舞台型の条件では，カメラを客席側に集めることで，試した台数の中で必要台数が12台から8台に減った．<i>Q</i> の最適化はこの配置を指示なしに見つけたが，客席側に等間隔に並べる単純な規則も同じ8台で達成し，<i>Q</i> の最適化はこの規則を一貫しては上回らなかった．全周型では等間隔リングがほぼ最適であること，少数の視点での最適化は過学習することも示した．カメラを一直線に並べると，直線が見込む範囲の内側の視点には前方の半円と同じ台数で足りるが，外側の視点では十分な画質が得られず，カメラで覆えない視点を最悪側の目的関数に含めると最適化は等間隔より1.1〜3.3 dB劣化した．全周型の実データ（CMU Panoptic）では，<i>Q</i> の最適化は事前に決めた規則を0.5〜0.6 dB上回ったが，結果を見て選んだ最良の規則に対しては0.15 dBにとどまった．前方型の実データ（1シーン・1フレーム）では，6〜8台で視聴範囲を均等に覆う配置が最も良く，少数の視点サンプルへ最適化した配置は劣ったが，4台では中央に集めた配置，12台ではランダムな配置が最も良かった．これらをまとめた設計ツールの予測誤差は，新しい動き状態で，事前の校正では平均1.11 dB，検証後に角度の項を加えた校正では0.66 dBであり，独立なデータでの検証は今後の課題である．今後は4DGSや学習なしの再構成手法，実機のカメラでの検証を進める．</p>
+
+<h2>利益相反 / Conflict of Interest</h2>
+<p>本研究に関して開示すべき利益相反はない．The author declares no conflict of interest.</p>
+
+<h2>生成AIの利用について / Declaration of generative AI use</h2>
+<p>本研究では，研究の支援を目的として生成AI（Claude (Anthropic)）を使用した．使用した範囲は，(1) 原稿の一部の作成と推敲，(2) コードの一部の作成と確認，(3) 本文の一部の日英翻訳である．AIの出力（コードおよび参考文献を含む）はすべて著者が確認・修正しており，本論文の内容に対する責任はすべて著者が負う．</p>
+<p>I used generative AI tools (Claude (Anthropic)) to support this research. I used them for three tasks: (1) writing and editing parts of the manuscript, (2) writing and checking parts of the code, and (3) translating some parts of the text between Japanese and English. I checked and corrected all AI outputs, including the code and the references. I take full responsibility for the content of this paper.</p>
+
+<h2>参考文献</h2>
+<ol class="refs">
+<li id="r1">B. Kerbl, G. Kopanas, T. Leimkühler, G. Drettakis: 3D Gaussian Splatting for Real-Time Radiance Field Rendering, ACM TOG, 42(4), 2023.</li>
+<li id="r2">G. Wu et al.: 4D Gaussian Splatting for Real-Time Dynamic Scene Rendering, CVPR, 2024.</li>
+<li id="r3">J. Luiten, G. Kopanas, B. Leibe, D. Ramanan: Dynamic 3D Gaussians: Tracking by Persistent Dynamic View Synthesis, 3DV, 2024.</li>
+<li id="r4">J. Sun et al.: 3DGStream: On-the-Fly Training of 3D Gaussians for Efficient Streaming of Photo-Realistic Free-Viewpoint Videos, CVPR, 2024.</li>
+<li id="r5">S. Zheng et al.: GPS-Gaussian: Generalizable Pixel-wise 3D Gaussian Splatting for Real-time Human Novel View Synthesis, CVPR, 2024（拡張版 GPS-Gaussian+, arXiv:2411.11363）.</li>
+<li id="r6">H. Tu et al.: Tele-Aloha: A Telepresence System with Low-budget and High-authenticity Using Sparse RGB Cameras, SIGGRAPH Conference Papers, 2024. doi:10.1145/3641519.3657491（arXiv:2405.14866）</li>
+<li id="r7">H. Tu, Z. Liao, W. Min, J. Zhang, Y. Liu: Tele360: Real-Time Feed-Forward Human Reconstruction from Sparse Unposed Cameras, arXiv:2609.15032, 2026.</li>
+<li id="r8">H. Shidanshidi, F. Safaei, W. Li: A Method for Calculating the Minimum Number of Cameras in a Light Field Based Free Viewpoint Video System, ICME, 2013.</li>
+<li id="r9">S.-M. Tang, Y.-C. Sun, J.-W. Fang, K.-Y. Lee, C.-T. Wang, C.-H. Hsu: Optimal Camera Placement for 6 Degree-of-Freedom Immersive Video Streaming Without Accessing 3D Scenes, Proc. 1st Workshop on Interactive eXtended Reality (IXR), pp. 31–39, 2022. doi:10.1145/3552483.3556459</li>
+<li id="r10">G. Patle, N. Girgaonkar, A. Bansal, R. Soundararajan: Space between Views, arXiv:2612.04761, 2026.</li>
+<li id="r11">P. Rahimian, J. K. Kearney: Optimal Camera Placement for Motion Capture Systems, IEEE TVCG, 23(3), 2017.</li>
+<li id="r12">R. Chabra et al.: Optimizing Placement of Commodity Depth Cameras for Known 3D Dynamic Scene Capture, IEEE VR, 2017.</li>
+<li id="r13">P. Osiński et al.: A Novel Approach for Dynamic (4D) Multi-View Stereo System Camera Network Design, Sensors, 22(4), 1576, 2022.</li>
+<li id="r14">W. Jiang, B. Lei, K. Daniilidis: FisherRF: Active View Selection and Mapping with Radiance Fields Using Fisher Information, ECCV, 2024.</li>
+<li id="r15">T. Chen, A. Dai, M. Adang, G. Gao, M. Schwager: Coverage Optimization for Camera View Selection, CVPR, pp. 19443–19451, 2026.（arXiv:2604.05259）</li>
+<li id="r16">J.-X. Chai, X. Tong, S.-C. Chan, H.-Y. Shum: Plenoptic Sampling, SIGGRAPH, 2000.</li>
+<li id="r17">B. Mildenhall et al.: Local Light Field Fusion: Practical View Synthesis with Prescriptive Sampling Guidelines, ACM TOG, 38(4), 2019.</li>
+<li id="r18">R. Ramamoorthi: Sampling for View Synthesis: From Local Light Field Fusion to Neural Radiance Fields and Beyond, arXiv:2408.04586, 2024.</li>
+<li id="r19">Y. Cao, J. Zhang, Z. Yu, K. Xu: Neural Observation Field Guided Hybrid Optimization of Camera Placement, IEEE Robotics and Automation Letters, 9(11), pp. 9207–9214, 2024. doi:10.1109/LRA.2024.3445634（arXiv:2412.08266）</li>
+<li id="r20">キヤノン株式会社: Arrangement Determination Apparatus, 米国特許 US12010437, 2024.</li>
+<li id="r21">Y. Li, W. Jiang, K. Daniilidis: Next Best View Selections for Semantic and Dynamic 3D Gaussian Splatting, arXiv:2512.22771, 2025.</li>
+<li id="r22">J. Zhou, Z. Yang, L. Han, W. Zhang, K. Shi, S. Xu, Y.-S. Liu: 4C4D: 4 Camera 4D Gaussian Splatting, CVPR, pp. 11829–11839, 2026.（arXiv:2604.04063）</li>
+<li id="r23">R. T. Rockafellar, S. Uryasev: Optimization of Conditional Value-at-Risk, Journal of Risk, 2(3), 2000.</li>
+<li id="r24">S. Kirkpatrick, C. D. Gelatt, M. P. Vecchi: Optimization by Simulated Annealing, Science, 220(4598), 1983.</li>
+<li id="r25">V. Ye et al.: gsplat: An Open-Source Library for Gaussian Splatting, arXiv:2409.06765, 2024.</li>
+<li id="r26">Z. Wang, A. C. Bovik, H. R. Sheikh, E. P. Simoncelli: Image Quality Assessment: From Error Visibility to Structural Similarity, IEEE TIP, 13(4), 2004.</li>
+<li id="r27">R. Zhang, P. Isola, A. A. Efros, E. Shechtman, O. Wang: The Unreasonable Effectiveness of Deep Features as a Perceptual Metric, CVPR, 2018.</li>
+<li id="r28">T. Li et al.: Neural 3D Video Synthesis from Multi-view Video, CVPR, 2022.</li>
+<li id="r29">G. Kopanas, G. Drettakis: Improving NeRF Quality by Progressive Camera Placement for Free-Viewpoint Navigation, Vision, Modeling, and Visualization (VMV), pp. 11–20, 2023. doi:10.2312/vmv.20231222（arXiv版：Improving NeRF Quality by Progressive Camera Placement for Unrestricted Navigation in Complex Environments, arXiv:2309.00014）</li>
+<li id="r30">H. Joo et al.: Panoptic Studio: A Massively Multiview System for Social Motion Capture, ICCV, 2015. doi:10.1109/ICCV.2015.381</li>
+<li id="r31">H. Joo et al.: Panoptic Studio: A Massively Multiview System for Social Interaction Capture, IEEE TPAMI, 41(1), 2019. doi:10.1109/TPAMI.2017.2782743</li>
+</ol>
+</body>
+</html>

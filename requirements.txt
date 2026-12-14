@@ -1,0 +1,13 @@
+# Python 3.10, CUDA 12.1
+torch==2.4.1
+torchvision==0.19.1
+# gsplat 1.5.2 (Windows wheel: https://github.com/nerfstudio-project/gsplat/releases/tag/v1.5.2, pt24cu121)
+gsplat==1.5.2
+numpy==1.26.4
+scipy
+imageio
+imageio-ffmpeg
+pillow
+lpips
+matplotlib
+packaging

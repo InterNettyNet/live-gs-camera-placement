@@ -1,0 +1,62 @@
+[
+ {
+  "indicator": "n",
+  "spearman_all": 0.8508500908685994,
+  "pair_acc_same_n": 0.5,
+  "pairs": 585
+ },
+ {
+  "indicator": "coverage1",
+  "spearman_all": 0.7073014020147808,
+  "pair_acc_same_n": 0.5948717948717949,
+  "pairs": 585
+ },
+ {
+  "indicator": "coverage2",
+  "spearman_all": 0.8529043794454143,
+  "pair_acc_same_n": 0.5282051282051282,
+  "pairs": 585
+ },
+ {
+  "indicator": "neg_angle",
+  "spearman_all": 0.8894199939730678,
+  "pair_acc_same_n": 0.6794871794871795,
+  "pairs": 585
+ },
+ {
+  "indicator": "proxy_no_multi(sigma=20)",
+  "spearman_all": 0.869121558840471,
+  "pair_acc_same_n": 0.7188034188034188,
+  "pairs": 585
+ },
+ {
+  "indicator": "proxy(sigma=10)",
+  "spearman_all": 0.8662927840138818,
+  "pair_acc_same_n": 0.6025641025641025,
+  "pairs": 585
+ },
+ {
+  "indicator": "proxy(sigma=15)",
+  "spearman_all": 0.8957968427329275,
+  "pair_acc_same_n": 0.6760683760683761,
+  "pairs": 585
+ },
+ {
+  "indicator": "proxy(sigma=20)",
+  "spearman_all": 0.9118963975552982,
+  "pair_acc_same_n": 0.7,
+  "pairs": 585
+ },
+ {
+  "indicator": "proxy(sigma=30)",
+  "spearman_all": 0.9203470957800437,
+  "pair_acc_same_n": 0.6931623931623931,
+  "pairs": 585
+ },
+ {
+  "indicator": "proxy(sigma=45)",
+  "spearman_all": 0.9232541480120339,
+  "pair_acc_same_n": 0.6709401709401709,
+  "pairs": 585
+ }
+]
